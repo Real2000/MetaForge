@@ -288,7 +288,7 @@ export function mountChat(el, opts) {
       </div>` : '';
   }
 
-  // 用户提示词预填（借鉴 SinguX：编排页配置的预置指令，新会话时自动填入输入框，可编辑后发送）
+  // 用户提示词预填（编排页配置的预置指令，新会话时自动填入输入框，可编辑后发送）
   function fillUserPrompt() {
     const up = opts.getUserPrompt?.();
     const inp = $('#chatInput');
@@ -647,7 +647,7 @@ export function mountChat(el, opts) {
     if (m.toolCalls?.length) {
       html += `<div class="tool-ref">🔧 ${t('已调用工具：')}${m.toolCalls.map(tc => `<span class="tag purple" style="font-size:10px;margin-right:4px">${esc(tc.name)}</span>`).join('')}</div>`;
     }
-    // 追问建议条（借鉴 SinguX「用户问题建议」）；挂在消息数据上，历史回看同样可见
+    // 追问建议条；挂在消息数据上，历史回看同样可见
     if (m.suggestions?.length) {
       html += `<div class="sug-bar" style="margin:8px 0 2px;display:flex;gap:8px;flex-wrap:wrap"><span style="font-size:12px;color:var(--text-3);align-self:center">${t('💡 继续追问：')}</span>${m.suggestions.map(q => `<span class="quick-q" data-sug-text="${esc(q)}">${esc(q)}</span>`).join('')}</div>`;
     }
@@ -929,7 +929,7 @@ export function mountChat(el, opts) {
     return newSession();
   }
 
-  // 实时工具状态条：流式过程中展示「执行中 → 完成」（借鉴 SinguX PROCESSING 事件展示）
+  // 实时工具状态条：流式过程中展示「执行中 → 完成」
   function renderLiveTools(live) {
     if (!pendingTools.length) return;
     let bar = live.parentElement.querySelector('.live-tools');

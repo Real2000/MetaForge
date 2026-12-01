@@ -108,7 +108,7 @@ export async function render(el) {
         </div>
       </div>
       <div class="form-item" id="cronBox" style="display:none">
-        <label>${t('定时周期')}<span class="req">*</span> <span style="font-size:11px;color:var(--text-3)">${t('（图形化配置，SinguX 式任务周期）')}</span></label>
+        <label>${t('定时周期')}<span class="req">*</span> <span style="font-size:11px;color:var(--text-3)">${t('（图形化配置任务周期）')}</span></label>
         <div class="form-row" style="margin-bottom:8px">
           <div class="form-item" style="margin:0"><select class="input" id="t_unit">
             <option value="min">${t('每分钟')}</option>
@@ -144,7 +144,7 @@ export async function render(el) {
             : t('输入参数');
         };
 
-        // 图形化周期 → cron 表达式双向预览（SinguX 式「每月/1号」下拉，同时保留高级表达式模式）
+        // 图形化周期 → cron 表达式双向预览（「每月/1号」下拉，同时保留高级表达式模式）
         const unitSel = mask.querySelector('#t_unit');
         function buildCron() {
           const time = (mask.querySelector('#t_time').value || '09:00').split(':');

@@ -246,7 +246,7 @@ function checkVariableRefs(wf, vars) {
   // 同口径，配额规则/文案变更只改一处；消息与 code/data 逐字对齐原内联实现（防测试断言漂移）
   const quota = agentQuotaBlock(req.user.username);
   if (quota.blocked) return res.json({ code: quota.code, msg: quota.msg, data: quota.data });
-  // SinguX 式轻量创建：只需名称（提示词可后置到编排页填写），创建后前端直接跳转编排页
+  // 轻量创建：只需名称（提示词可后置到编排页填写），创建后前端直接跳转编排页
   const info = dal.runq(`INSERT INTO agents (name,description,type,space_id,category,prompt,user_prompt,model,temperature,top_p,diversity_mode,icon,context_rounds,max_reply,opening,opening_questions,kb_id,status,source,tools,mcp_servers,long_memory,allow_user_model,suggest_enabled,variables,child_ids,routing_mode,owner,created_at,updated_at)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,datetime('now','localtime'),datetime('now','localtime'))`, [a.name, a.description, a.type, a.space_id, a.category, a.prompt, a.user_prompt, a.model, a.temperature, a.top_p, a.diversity_mode, a.icon, a.context_rounds, a.max_reply, a.opening, a.opening_questions, a.kb_id, 'draft', 'self', a.tools, a.mcp_servers, a.long_memory, a.allow_user_model, a.suggest_enabled, a.variables, a.child_ids, a.routing_mode, req.user.username]);
   dal.runq('INSERT INTO op_logs (username,action,detail,ip,created_at) VALUES (?,?,?,?,?)', [req.user.username, '创建智能体', a.name, req.ip, now()]);
@@ -544,7 +544,7 @@ router.get('/:id/runs/:runId', (req, res) => {
   res.json({ code: 0, data: { ...row, node_logs: undefined, nodeLogs, childRuns } });
 });
 
-// 发布 / 下架 / 提审（SinguX 式发布体系：发布记录 + 分类 + 发布范围 + 允许复制为模板；P3：协作者可发布，受限智能体不上广场）
+// 发布 / 下架 / 提审（发布体系：发布记录 + 分类 + 发布范围 + 允许复制为模板；P3：协作者可发布，受限智能体不上广场）
 // V3.1 #12 审核流（2026-11-03）：企业版（audit_flow）非 admin 发布 → 提审进 review 状态待管理员审批；
 // 社区/专业版与管理员发布直接生效（用户决策：社区版提审自动通过，管理员是审核主体不自审）
 router.post('/:id/publish', (req, res) => {
@@ -744,7 +744,7 @@ router.post('/:id/prompt-versions/:vid/rollback', (req, res) => {
   res.json({ code: 0, msg: `已回滚到 v${ver.version}`, data: { version: nv } });
 });
 
-// ---------- 智能体广场（SinguX 式：已发布智能体集中展示，分类/搜索/官方/收藏/统计；P3：仅公开展示 public 智能体） ----------
+// ---------- 智能体广场（已发布智能体集中展示，分类/搜索/官方/收藏/统计；P3：仅公开展示 public 智能体） ----------
 router.get('/square/list', (req, res) => {
   const { category, keyword, official, mine } = req.query;
   let sql = `SELECT a.id,a.name,a.description,a.type,a.category,a.icon,a.model,a.source,a.source_name,a.is_official,a.allow_copy,a.fav_count,a.use_count,
@@ -790,7 +790,7 @@ router.delete('/:id/favorite', (req, res) => {
   res.json({ code: 0, msg: '已取消收藏' });
 });
 
-// 复制创建（SinguX「允许复制（模板）」：复制他人智能体为我的草稿，知识库/工具/编排全量带回；P3：需可见才可复制）
+// 复制创建（允许复制为模板：复制他人智能体为我的草稿，知识库/工具/编排全量带回；P3：需可见才可复制）
 router.post('/:id/copy', (req, res) => {
   const a = dal.getq('SELECT * FROM agents WHERE id=?', [req.params.id]);
   if (!a) return res.json({ code: 404, msg: '智能体不存在' });
@@ -1014,7 +1014,7 @@ router.get('/:id/embed-code', (req, res) => {
   res.json({ code: 0, data: { domains, share_url: shareUrl, iframe, script, note: `已允许嵌入的域名：${domains.join('、')}（配置变更在「嵌入」弹窗中保存，CSP 即刻生效）` } });
 });
 
-// ---------- 提示词 AI 优化（借鉴 SinguX「优化」按钮：AI 根据简单描述生成结构化提示词） ----------
+// ---------- 提示词 AI 优化（AI 根据简单描述生成结构化提示词） ----------
 router.post('/optimize-prompt', async (req, res) => {
   const { name, description, prompt } = req.body || {};
   const raw = (prompt || '').trim() || (description || '').trim();
@@ -1039,7 +1039,7 @@ router.post('/optimize-prompt', async (req, res) => {
   }
 });
 
-// ---------- 智能体数据分析（借鉴 SinguX「分析」：使用人数/会话数/消息数/token/趋势/最近会话；P3：需编辑权） ----------
+// ---------- 智能体数据分析（使用人数/会话数/消息数/token/趋势/最近会话；P3：需编辑权） ----------
 router.get('/:id/analytics', (req, res) => {
   const agent = dal.getq('SELECT * FROM agents WHERE id=?', [req.params.id]);
   if (!agent) return res.json({ code: 404, msg: '智能体不存在' });
@@ -1063,7 +1063,7 @@ router.get('/:id/analytics', (req, res) => {
   res.json({ code: 0, data: { overview, trend, recent } });
 });
 
-// ---------- 智能体配置导出 / 导入（借鉴 SinguX「导出配置/导入配置」：备份、迁移、交付；P3：导出仅归属级） ----------
+// ---------- 智能体配置导出 / 导入（备份、迁移、交付；P3：导出仅归属级） ----------
 router.get('/:id/export', (req, res) => {
   const a = dal.getq('SELECT * FROM agents WHERE id=?', [req.params.id]);
   if (!a) return res.json({ code: 404, msg: '智能体不存在' });

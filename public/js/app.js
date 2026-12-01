@@ -370,7 +370,7 @@ function mountMobileMenu(tries = 0) {
   target.querySelectorAll('.nav-item, .sess-item').forEach(a => a.addEventListener('click', close));
 }
 
-/** 通知铃铛（借鉴 SinguX 通知中心）：侧栏「🔔 通知」入口 + 未读红点 + 弹出通知面板 */
+/** 通知铃铛（通知中心）：侧栏「🔔 通知」入口 + 未读红点 + 弹出通知面板 */
 async function mountBell() {
   const bell = document.getElementById('bellSide') || document.getElementById('bellChat');
   if (!bell) return;

@@ -187,7 +187,7 @@ async function* callReal(provider, messages, opts = {}) {
       model: opts.model,
       messages: history,
       temperature: opts.temperature ?? 0.7,
-      ...(opts.top_p != null ? { top_p: opts.top_p } : {}), // 生成多样性参数（SinguX 式模型设置）
+      ...(opts.top_p != null ? { top_p: opts.top_p } : {}), // 生成多样性参数（模型设置）
       // P5.28 关键修复：工具调用轮的 max_tokens 下限提到 8192——此前 1024 会把超长 tool_calls arguments
       // （如 export_word/run_code 携带整篇文档或代码）在生成中途拦腰截断，拼出残缺 JSON 回填下一轮请求，
       // 供应商解析 arguments 报 400 Unterminated string（三模型同症状实锤）。纯文本轮沿用原值。

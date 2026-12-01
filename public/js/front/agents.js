@@ -149,7 +149,7 @@ export async function render(el) {
         mask.querySelector('#addQ').onclick = () => addQ();
         mask.querySelector('#impPrompt').onclick = () => { mask.querySelector('#f_prompt').value = t('你是公文写作专家，熟悉企业行政公文的规范格式。根据用户需求撰写通知、请示、会议纪要、通报等文体，格式规范、用语严谨。'); };
         mask.querySelector('#impPrompt2').onclick = () => { mask.querySelector('#f_prompt').value = t('你是一位专业、精准的翻译助手。将用户输入的中文翻译成英文，或英文翻译成中文。译文准确传达原意、表达自然流畅。只输出译文本身。'); };
-        // AI 优化提示词：简单描述 → 结构化提示词（借鉴 SinguX「优化」按钮）
+        // AI 优化提示词：简单描述 → 结构化提示词
         mask.querySelector('#aiOptimize').onclick = async () => {
           const btn = mask.querySelector('#aiOptimize');
           const pe = mask.querySelector('#f_prompt');

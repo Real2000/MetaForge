@@ -1,4 +1,4 @@
-/** 后台-智能体编排页（借鉴 SinguX 编排页：左侧配置面板 + 中间编辑区 + 右侧预览调试）
+/** 后台-智能体编排页（左侧配置面板 + 中间编辑区 + 右侧预览调试）
  *  路由：#/admin/studio/:id（P3：非管理员若有编辑权也可进入——owner/协作者）
  *  七大配置区块：提示词（系统/用户）| 工具（内置+MCP）| 知识（知识库）| 记忆（变量/长期记忆）| 对话体验（建议/自有模型）| 界面配置（图标/开场白/预置问题）| 协作与可见性（P3）
  *  修改后 2 秒自动保存（草稿），右侧实时调试对话；多人协作下带乐观锁冲突检测（409）
@@ -25,7 +25,7 @@ const TOOL_META = {
   tts: { icon: '🔊', label: '语音合成', tip: '微软接口文字转 MP3 音频，对话内直接播放' },
   doc_review: { icon: '🔍', label: '文档评审', tip: '对知识库文档做合同/标书/通用评审，输出风险分级 Word 报告' },
 };
-// 生成多样性预设（SinguX：精确/平衡/创意/自定义）
+// 生成多样性预设（精确/平衡/创意/自定义）
 const DIVERSITY = {
   precise: { label: '精确模式', t: 0.1, p: 0.3 },
   balanced: { label: '平衡模式', t: 0.7, p: 0.7 },
@@ -47,7 +47,7 @@ export async function render(el, params) {
     ]);
     cfg = ja.data; models = jm.data; kbs = jk.data; mcpServers = jmc.data;
     pubInfo = ja.pub_wf_info || { has: false, version: 0, nodes: 0, draftDirty: false }; // P5.9 快照状态（版本/未发布改动）
-    // 子智能体候选：已发布且非自身（SinguX「技能-子智能体」多智能体编排）
+    // 子智能体候选：已发布且非自身（多智能体编排）
     childCandidates = (jall.data || []).filter(a => a.status === 'published' && a.id !== id);
     // 协作成员选择数据源（P3）：失败不阻塞页面
     try { members = (await api('/agents/members')).data || []; } catch { }
@@ -322,7 +322,7 @@ export async function render(el, params) {
               <span style="font-size:11px;color:var(--text-3,#9ca3af)">${t('状态')} ${m.status ? t('启用') : t('停用')}</span>
             </label>`).join('') : `<div class="hint">${t('暂无已注册的 MCP 服务（可在「MCP 服务」页注册）')}</div>`}
         </div>
-        <div class="st-field"><label>${t('子智能体编排（SinguX 式多智能体：本智能体作编排器，按需路由到子智能体执行）')}</label>
+        <div class="st-field"><label>${t('子智能体编排（本智能体作编排器，按需路由到子智能体执行）')}</label>
           ${childCandidates.length ? childCandidates.map(c => `
             <label style="display:flex;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--border,#e5e7eb);border-radius:8px;margin-bottom:6px;cursor:pointer;background:var(--card,#fff)">
               <input type="checkbox" data-child="${c.id}" ${S.child_ids.includes(c.id) ? 'checked' : ''}>
@@ -1357,7 +1357,7 @@ export async function render(el, params) {
   // P5.1：按 edit_mode 字段恢复编辑模式（form 默认；canvas 或已有画布/ workflow 路由进入画布）
   if (cfg.edit_mode === 'canvas' || S.workflow?.nodes?.length || S.routing_mode === 'workflow') switchMode('canvas');
 
-  // ---------- 发布对话框（SinguX 式发布体系：发布记录 + 分类 + 官方标识 + 允许复制为模板 + 广场广播） ----------
+  // ---------- 发布对话框（发布体系：发布记录 + 分类 + 官方标识 + 允许复制为模板 + 广场广播） ----------
   // ---------- P5.9 版本管理：草稿/发布分离 ----------
   // 状态徽标：已发布版本 + 草稿未发布改动提示（画布模式才显示）
   function renderPubVerBadge() {

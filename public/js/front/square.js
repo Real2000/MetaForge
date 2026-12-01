@@ -1,4 +1,4 @@
-/** 前台-智能体广场（对标 SinguX 广场）：已发布智能体集中展示
+/** 前台-智能体广场：已发布智能体集中展示
  *  分类筛选 / 官方筛选 / 我的收藏 / 搜索 / 卡片统计（用户·会话·收藏）/ 详情侧栏 / 开始使用 / 一键复制创建
  */
 import { api } from '../api.js'; // P2-3：移除未使用的 getToken 导入（token 已 Cookie 化）
@@ -154,7 +154,7 @@ export async function render(el) {
     });
   }
 
-  /** 详情侧栏（借鉴 SinguX 详情抽屉：完整介绍 + 统计 + 分享 + 收藏 + 复制 + 使用） */
+  /** 详情侧栏（完整介绍 + 统计 + 分享 + 收藏 + 复制 + 使用） */
   async function openDetail(id) {
     const a = list.find(x => x.id === id);
     if (!a) return;

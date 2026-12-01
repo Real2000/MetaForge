@@ -710,7 +710,7 @@ if (!agentCols.includes('share_expires_at')) {
   db.exec(`ALTER TABLE agents ADD COLUMN share_expires_at TEXT DEFAULT NULL`);
   console.log('[db] agents 表已迁移：新增 share_expires_at 字段');
 }
-// agents 表补充 SinguX 式编排配置（2026-10-14：编排页升级）
+// agents 表补充编排配置（2026-10-14：编排页升级）
 const STUDIO_COLS = [
   ['user_prompt', `TEXT DEFAULT ''`],            // 用户提示词（预置指令，注入对话输入框）
   ['top_p', `REAL DEFAULT 0.7`],                  // Top p（生成多样性参数）

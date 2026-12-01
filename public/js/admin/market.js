@@ -117,7 +117,10 @@ export default async function render(root) {
     const existing = j.data || [];
     const existIds = new Set(existing.map(x => x.agent_id));
     const allAgents = (await api('/agents')).data || [];
-    const canPublish = allAgents.filter(a => a.owner === (await getUser()).username || (await getUser()).role === 'admin');
+    // 修复（2026-12-01）：getUser 结果提到 filter 外——原写法把 await 放进非 async 的 filter 回调，
+    // 属模块级语法错误（本文件自引入起在浏览器中解析失败，市场管理页不可用）；提出来还省去重复调用
+    const me = await getUser();
+    const canPublish = allAgents.filter(a => a.owner === me.username || me.role === 'admin');
     const unlisted = canPublish.filter(a => !existIds.has(a.id));
     if (!unlisted.length) {
       modal({ title: `🧩 ${t('上架商品')}`, body: `<div style="color:var(--text-2);line-height:1.9">${t('暂无可上架的新智能体（已有商品的智能体不会重复出现）')}</div>` });

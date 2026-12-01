@@ -265,7 +265,7 @@ export async function render(el) {
     }, 50);
   }
 
-  // ---------- 导出 / 导入配置（借鉴 SinguX：备份、迁移、招投标交付） ----------
+  // ---------- 导出 / 导入配置（备份、迁移、招投标交付） ----------
   async function exportAgent(id) {
     const a = agents.find(x => x.id === id);
     if (!a) return;
@@ -299,7 +299,7 @@ export async function render(el) {
     input.click();
   }
 
-  // ---------- 智能体数据分析（借鉴 SinguX「分析」） ----------
+  // ---------- 智能体数据分析 ----------
   async function openAnalytics(id) {
     const a = agents.find(x => x.id === id);
     if (!a) return;
@@ -341,7 +341,7 @@ export async function render(el) {
     modal({ title: t('数据分析 - {n}').replace('{n}', a.name), body, wide: true });
   }
 
-  // ---------- SinguX 式轻量创建：类型选择 → 名称/介绍/图标 → 创建后直接进入编排页 ----------
+  // ---------- 轻量创建：类型选择 → 名称/介绍/图标 → 创建后直接进入编排页 ----------
   const CREATE_TYPES = [
     { k: 'enterprise', icon: '🏢', label: t('企业智能体'), desc: t('面向全员的企业级问答与业务助手') },
     { k: 'digital', icon: '👤', label: t('数字员工'), desc: t('承担岗位化重复工作的 AI 员工') },
@@ -456,7 +456,10 @@ export async function render(el) {
   }
 
   // ---------- API 发布（OpenAI 兼容密钥管理） ----------
-  function openApiKeys(id) {
+  // 修复（2026-12-01）：函数体内有顶层 await（D-3 全域密钥请求），必须声明 async——
+  // 原非 async 声明是模块级语法错误，本文件（智能体管理页模块）自 D-3 引入起在浏览器中解析失败整页不可用；
+  // 全部调用方均不消费返回值（onclick / close 后重开弹窗），async 化零行为影响
+  async function openApiKeys(id) {
     const a = agents.find(x => x.id === id);
     const modelId = `agent-${a.id}-${a.name}`;
     async function loadKeys() { const j = await api(`/agents/${id}/api-keys`); return j.data; }

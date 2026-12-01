@@ -51,7 +51,7 @@ async function genSuggestions(userInput, assistantReply, agentName) {
   } catch { return []; }
 }
 
-/** 长期记忆提取（借鉴 SinguX「记忆-长期记忆」）：从本轮对话中提取值得跨会话记住的用户特征事实，
+/** 长期记忆提取：从本轮对话中提取值得跨会话记住的用户特征事实，
  *  去重后落库 agent_memories。P1-4 增加 type/confidence/source/summary 字段，支持事实/偏好/摘要三种类型。
  *  M4 AI-05（2026-11-23）：落库改经 lib/memory-recall.recordMemories——语义同义合并（cosine>0.92 更新
  *  既有行而非新增近义重复）+ 向量随写缓存（供召回侧 Top-K 相关性排序）；嵌入失败静默降级，绝不阻断 */
@@ -363,7 +363,7 @@ router.get('/quality', adminOnly, (req, res) => {
   res.json({ code: 0, data: { list: rows, stat, llm, kb, eval: evalTrend } });
 });
 
-/** 子智能体编排（SinguX 式：主智能体作为编排器，把子智能体注册为 function calling 工具路由执行）
+/** 子智能体编排（主智能体作为编排器，把子智能体注册为 function calling 工具路由执行）
  *  每个子智能体注册为 agent_call_{slug}，参数 {task}；执行时载入子智能体配置（提示词/模型/知识库）一次性调用 */
 function buildChildTools(childIds) {
   let ids = [];
@@ -526,7 +526,7 @@ async function synthesizeOrchestration(agent, input, runResult, graph) {
 router.post('/sessions', (req, res) => {
   const { agent_id, title } = req.body || {};
   const info = dal.runq('INSERT INTO sessions (agent_id,title,username,created_at,updated_at) VALUES (?,?,?,?,?)', [agent_id || null, title || '新会话', req.user.username, now(), now()]);
-  // 广场使用统计：创建智能体会话时 +1（SinguX 广场卡片使用数口径）
+  // 广场使用统计：创建智能体会话时 +1（广场卡片使用数口径）
   if (agent_id) {
     try { dal.runq('UPDATE agents SET use_count=use_count+1 WHERE id=?', [agent_id]); } catch { }
   }
@@ -986,7 +986,7 @@ router.post('/stream', async (req, res) => {
       if (kbHits.length) send('kb', { hits: kbHits });
     }
 
-    // 3b. SinguX 式记忆与变量注入（借鉴「变量/长期记忆」）：
+    // 3b. 记忆与变量注入：
     //  - 变量：提示词中可用 {{USER_NAME}}/{{AGENT_NAME}} 等系统变量占位符，自定义变量清单注入说明；
     //  - 长期记忆：开启后注入该用户与本智能体的历史记忆事实，回复后异步提取新记忆
     const varValues = {
@@ -1085,7 +1085,7 @@ router.post('/stream', async (req, res) => {
       for (const tid of et) if (safeToolId(tid) && !agentTools.includes(tid)) agentTools.push(tid);
     }
     const mcpTools = loadMcpTools(agent?.mcp_servers || '[]');
-    // 子智能体编排（SinguX 式）：子智能体注册为 function calling 工具，主模型自主路由
+    // 子智能体编排：子智能体注册为 function calling 工具，主模型自主路由
     const childTools = agent ? buildChildTools(agent.child_ids) : [];
     if (childTools.length) {
       system += `\n\n【多智能体协作】你是编排器，可调用以下子智能体分工完成任务（用对应工具）：\n${childTools.map(c => `- agent_call_${c.child.id}（${c.child.name}）：${c.child.description || '专业子智能体'}`).join('\n')}\n简单问题直接回答，需要子智能体专业能力时先调用工具再把结果整合给用户，并说明由哪个子智能体完成。`;
@@ -1367,7 +1367,7 @@ router.post('/stream', async (req, res) => {
       kbContext,
       agentName: agent?.name,
       tools: allTools,
-    // 工具执行回调：先推送「执行中」事件（借鉴 SinguX PROCESSING 事件），完成事件由 toolCall 结果推送
+    // 工具执行回调：先推送「执行中」事件，完成事件由 toolCall 结果推送
     // P5.25 对话权限闸门：perm='default' 时 medium/high 风险工具执行前需用户确认（SSE 推 tool_confirm，
     // 前端弹卡 → POST /api/chat/confirm 决议）；perm='auto' 全部放行（P5.34 起唯一例外：create_task 恒确认）；low 永不拦截。
       executeTool,
@@ -1484,7 +1484,7 @@ router.post('/stream', async (req, res) => {
     // P1-6：正常完成（含用户主动停止但已落库）即清理检查点——续跑只对「中断未完成」的生成有意义
     deleteCheckpoint(session_id);
 
-    // 用户问题建议（借鉴 SinguX「用户问题建议」）：回复后推荐 3 条追问，done 后异步生成不阻塞主回复；
+    // 用户问题建议：回复后推荐 3 条追问，done 后异步生成不阻塞主回复；
     // 生成后回写 chat_traces，历史会话回看时建议同样可见；智能体可经 suggest_enabled 关闭
     // P5.29：用户停止生成时不再异步生成建议/标题/记忆——已停止的对话不值得再烧一次模型调用，直接收尾
     const wantSuggestions = !stopped && (agent ? agent.suggest_enabled !== 0 : true);
@@ -1505,7 +1505,7 @@ router.post('/stream', async (req, res) => {
       })
       .then(title => {
         if (title) send('title', { sid: session_id, title });
-        // 长期记忆（借鉴 SinguX「记忆-长期记忆」）：开启后异步提取本轮值得记住的用户特征事实
+        // 长期记忆：开启后异步提取本轮值得记住的用户特征事实
         if (!stopped && agent?.long_memory) { // P5.29：停止的对话不提取记忆（内容不完整）
           return extractMemory(agent, req.user.username, input, outMasked);
         }

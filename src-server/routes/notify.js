@@ -1,4 +1,4 @@
-/** 通知中心（SinguX 式铃铛消息：发布上架广播 / 系统公告）
+/** 通知中心（铃铛消息：发布上架广播 / 系统公告）
  *  username='*' 为全员广播，读取时按 (username=me OR username='*') 过滤；
  *  已读状态按用户区分（广播通知每人独立已读：read_marks 记 username+notification_id）。
  */

@@ -44,7 +44,7 @@ export async function render(el, params) {
       opening: t('您好！我是平台统一 AI 助手，请问有什么可以帮您？'),
       openingQuestions: [t('帮我写一份周报'), t('解释什么是大模型温度参数')],
     },
-    // 用户提示词（SinguX 式预置指令）：新会话自动填入输入框
+    // 用户提示词（预置指令）：新会话自动填入输入框
     getUserPrompt: () => agent?.user_prompt || '',
     // 空状态只展示欢迎区，不重复渲染顶部横幅（banner 已展示名称/描述）
     hideTopBanner: true,
