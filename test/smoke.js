@@ -4913,6 +4913,96 @@ function t(name, fn) {
       delete process.env.LICENSE_PUBKEY_HEX;
       assert.strictEqual(E.refreshLicense().edition, 'community', '清理 env 后恢复文件真实态（为后续 requireFeature 用例保持 community 前置）');
     });
+    // ===== AR-4（2026-12-01）多公钥 keyring：kid 选钥 / 新旧共存 / 未知 kid 与配置异常 fail-closed =====
+    //   背景：单公钥常量轮换必然出现「发新钥当天，存量 License 全部验签失败」的断档；
+    //   改为带 kid 的公钥表后，新钥表头追加、旧钥保留到存量票到期，共存期内新旧票同时有效。
+    await t('License keyring：新旧双钥共存期，新 License（kid 指定新钥）与历史 License（无 kid）同时有效（AR-4）', () => {
+      const crypto = require('crypto'), fs = require('fs'), path = require('path');
+      const E = require('../src-server/lib/edition');
+      const savedSingle = process.env.LICENSE_PUBKEY_HEX;
+      const mk = () => {
+        const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
+        return { hex: publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('hex'), privateKey };
+      };
+      try {
+        const oldK = mk(), newK = mk();
+        const p = (n) => String(n).padStart(2, '0');
+        const dstr = (d) => `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+        const exp = new Date(); exp.setDate(exp.getDate() + 365);
+        const fields = { customer: '轮换期公司', edition: 'professional', expires_at: dstr(exp), issued_at: dstr(new Date()), license_key: '55'.repeat(16) };
+        const signWith = (k) => crypto.sign(null, Buffer.from(JSON.stringify(fields), 'utf8'), k.privateKey).toString('hex');
+        const licFile = path.join(process.env.AGENT_DATA_DIR, 'license.json');
+        // 新钥在表头、旧钥保留在后：模拟「发新钥版本 + 旧钥留到存量 License 到期」的轮换共存期
+        process.env.LICENSE_PUBKEYS = JSON.stringify([{ kid: 'k-new', hex: newK.hex }, { kid: 'k-old', hex: oldK.hex }]);
+        fs.writeFileSync(licFile, JSON.stringify({ ...fields, kid: 'k-new', signature: signWith(newK) }));
+        let cur = E.refreshLicense();
+        assert.strictEqual(cur.reason, 'ok', '新 kid License 应按 kid 选新钥验签通过：' + cur.reason);
+        assert.strictEqual(cur.key_id, 'k-new', '快照应带签发密钥标识（运维诊断用）');
+        // 历史票（无 kid，旧钥签）：共存期必须仍有效，否则「换钥即断档」——AR-4 要解决的正是这一点
+        fs.writeFileSync(licFile, JSON.stringify({ ...fields, signature: signWith(oldK) }));
+        cur = E.refreshLicense();
+        assert.strictEqual(cur.reason, 'ok', '无 kid 的历史 License 应遍历全表命中旧钥：' + cur.reason);
+        assert.strictEqual(cur.edition, 'professional', '历史 License 不得因换钥失效');
+        assert.strictEqual(cur.key_id, null, '无 kid 时 key_id 为 null');
+      } finally {
+        delete process.env.LICENSE_PUBKEYS;
+        if (savedSingle === undefined) delete process.env.LICENSE_PUBKEY_HEX; else process.env.LICENSE_PUBKEY_HEX = savedSingle;
+      }
+    });
+    await t('License keyring fail-closed：未知 kid 独立分类 badkid / kid 与签名钥错配 → badsig（AR-4）', () => {
+      const crypto = require('crypto'), fs = require('fs'), path = require('path');
+      const E = require('../src-server/lib/edition');
+      const savedSingle = process.env.LICENSE_PUBKEY_HEX;
+      const mk = () => {
+        const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
+        return { hex: publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('hex'), privateKey };
+      };
+      try {
+        const oldK = mk(), newK = mk();
+        const p = (n) => String(n).padStart(2, '0');
+        const dstr = (d) => `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+        const exp = new Date(); exp.setDate(exp.getDate() + 365);
+        const fields = { customer: '错配公司', edition: 'enterprise', expires_at: dstr(exp), issued_at: dstr(new Date()), license_key: '66'.repeat(16) };
+        const signWith = (k) => crypto.sign(null, Buffer.from(JSON.stringify(fields), 'utf8'), k.privateKey).toString('hex');
+        const licFile = path.join(process.env.AGENT_DATA_DIR, 'license.json');
+        process.env.LICENSE_PUBKEYS = JSON.stringify([{ kid: 'k-new', hex: newK.hex }, { kid: 'k-old', hex: oldK.hex }]);
+        // ① kid 不在表内（部署机未升级到含新公钥的版本）：独立分类 badkid——指向「升级平台/补公钥」而非「票被篡改」
+        fs.writeFileSync(licFile, JSON.stringify({ ...fields, kid: 'k-ghost', signature: signWith(newK) }));
+        let cur = E.refreshLicense();
+        assert.strictEqual(cur.reason, 'badkid', '未知 kid 应独立分类 badkid（区别于 badsig）：' + cur.reason);
+        assert.strictEqual(cur.edition, 'community', '未知 kid 必须 fail-closed 降级');
+        assert.strictEqual(cur.key_id, null, '降级态不得回显未验证的 kid');
+        // ② kid 声称 k-old 但签名出自 k-new：只认指定钥、不跨钥兜底（否则 kid 失去选钥意义，也掩盖签发错配）
+        fs.writeFileSync(licFile, JSON.stringify({ ...fields, kid: 'k-old', signature: signWith(newK) }));
+        cur = E.refreshLicense();
+        assert.strictEqual(cur.reason, 'badsig', 'kid 与签名钥错配应 badsig（不跨钥兜底）：' + cur.reason);
+      } finally {
+        delete process.env.LICENSE_PUBKEYS;
+        if (savedSingle === undefined) delete process.env.LICENSE_PUBKEY_HEX; else process.env.LICENSE_PUBKEY_HEX = savedSingle;
+        E.refreshLicense(); // 复位：后续 requireFeature 用例需要 community 前置
+      }
+    });
+    await t('License keyring 配置异常 → badpubkey；内置表首钥为 k2026-11 且不入不安全清单（AR-4）', () => {
+      const E = require('../src-server/lib/edition');
+      const savedSingle = process.env.LICENSE_PUBKEY_HEX;
+      try {
+        // ① LICENSE_PUBKEYS 坏 JSON：配置异常必须独立分类，不静默回落内置钥（否则「以为换了钥其实没换」）
+        process.env.LICENSE_PUBKEYS = '{not-json';
+        assert.strictEqual(E.refreshLicense().reason, 'badpubkey', 'LICENSE_PUBKEYS 坏 JSON 应 badpubkey');
+        // ② 元素全非法 hex：无可用公钥，同样 badpubkey fail-closed
+        process.env.LICENSE_PUBKEYS = JSON.stringify([{ kid: 'k-x', hex: 'zz' }]);
+        assert.strictEqual(E.refreshLicense().reason, 'badpubkey', '全非法 hex 应 badpubkey');
+        delete process.env.LICENSE_PUBKEYS;
+        delete process.env.LICENSE_PUBKEY_HEX; // 排除单钥覆盖，才能观察内置表本体
+        const keys = E.getPublicKeys();
+        assert.strictEqual(keys[0].kid, 'k2026-11', '内置表首钥应为现行生产钥 kid');
+        assert.strictEqual(keys[0].hex, 'b680ca655104ee21e51a278b7b222274a55c9e79252c5a8a0e6b4e178100ad30', '内置首钥 hex 不得漂移（否则存量 License 全部失效）');
+        assert.ok(!E.LEGACY_PUBKEY_HEXES.includes(keys[0].hex), '生产钥不得进不安全清单');
+      } finally {
+        delete process.env.LICENSE_PUBKEYS;
+        if (savedSingle === undefined) delete process.env.LICENSE_PUBKEY_HEX; else process.env.LICENSE_PUBKEY_HEX = savedSingle;
+      }
+    });
     await t('requireFeature 中间件：无权特性 403 + upgrade_hint / 有权特性 next() 放行（V2.2 #8）', () => {
       const E = require('../src-server/lib/edition');
       assert.strictEqual(E.currentEdition().edition, 'community', '前置：当前为降级态（过期用例后）');

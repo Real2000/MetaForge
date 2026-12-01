@@ -109,10 +109,11 @@ function t(name, fn) {
     assert.strictEqual(E.hasFeature('kb'), true);
     writeLicense(signLicense({ customer: '矩阵客户-专', edition: 'professional', expires_at: dateAfter(10), issued_at: localDateStr(), license_key: '02'.repeat(16) }));
     assert.strictEqual(E.hasFeature('dingtalk'), true, 'professional 应含 dingtalk');
-    assert.strictEqual(E.hasFeature('ldap'), true, 'professional 应含 ldap');
     assert.strictEqual(E.hasFeature('tenant'), false, 'professional 不应含 tenant');
+    assert.strictEqual(E.hasFeature('audit_flow'), false, 'professional 不应含 audit_flow');
     writeLicense(signLicense({ customer: '矩阵客户-企', edition: 'enterprise', expires_at: dateAfter(10), issued_at: localDateStr(), license_key: '03'.repeat(16) }));
-    for (const f of ['agents', 'kb', 'workflow', 'mcp', 'openapi', 'dingtalk', 'ldap', 'unlimited', 'tenant', 'audit_flow', 'priority_support']) {
+    // P0-4（2026-11-11）已从特性表移除未实现的 ldap/tenant 声明，矩阵随之收敛（原断言 ldap 于此失效）
+    for (const f of ['agents', 'kb', 'workflow', 'mcp', 'openapi', 'dingtalk', 'unlimited', 'audit_flow', 'priority_support']) {
       assert.strictEqual(E.hasFeature(f), true, `enterprise 应含全部特性：${f}`);
     }
   });
@@ -121,11 +122,13 @@ function t(name, fn) {
     writeLicense(signLicense({ customer: '闸门客户', edition: 'professional', expires_at: dateAfter(20), issued_at: localDateStr(), license_key: '04'.repeat(16) }));
     let blocked = false;
     const res = { body: null, json(j) { this.body = j; return this; } };
-    E.requireFeature('tenant')(null, res, () => { blocked = true; }); // professional 无 tenant
+    // P0-4 后 tenant 不再是任何版本的声明特性，用它测拦截会落到「更高版本」兜底文案；
+    // 改用 audit_flow（enterprise 专属、professional 无）保持「升级引导指向最低含该特性版本」的原意
+    E.requireFeature('audit_flow')(null, res, () => { blocked = true; }); // professional 无 audit_flow
     assert.strictEqual(blocked, false, '无权特性不得进入业务 handler');
     assert.strictEqual(res.body.code, 403);
     assert.strictEqual(res.body.msg, '该功能需要企业版授权（当前：专业版）', '升级引导应指向该特性所属最低版本');
-    assert.deepStrictEqual(res.body.data, { upgrade_hint: true, feature: 'tenant', edition: 'professional' });
+    assert.deepStrictEqual(res.body.data, { upgrade_hint: true, feature: 'audit_flow', edition: 'professional' });
     let passedGate = false;
     E.requireFeature('dingtalk')({}, { json() { throw new Error('有权特性不应走 json 分支'); } }, () => { passedGate = true; });
     assert.strictEqual(passedGate, true, '有权特性应放行 next()');

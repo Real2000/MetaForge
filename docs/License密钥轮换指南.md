@@ -1,5 +1,9 @@
 # License 密钥轮换指南
 
+> ⚠️ **2026-12-01 起，本文「二、轮换步骤」已被 [AR-4 签发机私钥托管方案](./AR-4签发机私钥托管方案.md) 取代（M13 AR-4）。**
+> 变更要点：①公钥由单个 `PUBLIC_KEY_HEX` 常量改为带 kid 的 `BUILTIN_PUBLIC_KEYS` 公钥表，新旧钥可并存，轮换不再出现「发新钥当天存量票全失效」的断档；②私钥支持口令加密（aes-256-cbc）；③签发追加 JSONL 台账。
+> 尚未升级到含公钥表版本的部署机，本文的「改常量 + 发版」仍可作为过渡手段执行；升级后请一律按新方案操作。以下内容保留作历史记录与「部署 / 热重载 / 时钟要求」参考。
+
 > 适用版本：V2.3（2026-10-31）｜相关代码：`src-server/lib/edition.js`（验签）、`scripts/issue-license.js`（签发）、`scripts/verify-license.js`（自检）、`POST /api/edition/reload`（热重载）
 
 ## 一、为什么要轮换（轮换动机）
@@ -36,7 +40,7 @@ node scripts/issue-license.js --private-key ./prod-license.key \
 
 | 方式 | 操作 | 适用场景 |
 | --- | --- | --- |
-| A. 改代码常量 | 修改 `src-server/lib/edition.js` 顶部 `PUBLIC_KEY_HEX` 为新 hex | 常规发版交付（公钥随代码走，可审计、可追溯） |
+| A. 改代码常量 | 将新公钥以 `{kid, hex}` 追加到 `src-server/lib/edition.js` 顶部 `BUILTIN_PUBLIC_KEYS` 表头（旧钥保留至存量票到期）；AR-4 之前的版本为替换 `PUBLIC_KEY_HEX` 常量 | 常规发版交付（公钥随代码走，可审计、可追溯） |
 | B. 环境变量 | 部署机设置 `LICENSE_PUBKEY_HEX=<新hex>` 后重启 | 应急轮换/无法发版时（**仅限过渡期**，见第五节安全提醒） |
 
 ### ③ 生效方式（免重启热重载或重启）
@@ -105,7 +109,7 @@ License 的到期判断使用**部署机本地日期**（`'YYYY-MM-DD'` 字符�
 
 ## 五、安全提醒
 
-1. **生产部署机禁设 `LICENSE_PUBKEY_HEX` 环境变量**：该口子等价于「拿到 shell 权限即可自签 License 解锁全部特性」，代码在检测到该变量时会 `console.warn` 告警（留审计痕迹）。它只应出现在签发机/联调环境的轮换过渡期，正式部署一律走「改 `PUBLIC_KEY_HEX` 常量 + 发版」；
+1. **生产部署机禁设 `LICENSE_PUBKEY_HEX` / `LICENSE_PUBKEYS` 环境变量**：该口子等价于「拿到 shell 权限即可自签 License 解锁全部特性」，代码在检测到任一变量时会 `console.warn` 告警（留审计痕迹）。它只应出现在签发机/联调环境的轮换过渡期，正式部署一律走「公钥进 `BUILTIN_PUBLIC_KEYS` + 发版」；
 2. **私钥绝不入库/仓库/服务器**：签发私钥只存在签发机（`issue-license.js` 已设 600 权限），不得提交 Git、不得上传部署机、不得写入任何备份/网盘/聊天工具；泄露即视为需要立即再次轮换；
 3. 签发机与部署机分离，签发机建议全盘加密 + 最小授权访问；
 4. 轮换完成后，旧私钥文件在签发机上归档或销毁由安全策略决定——保留期间等同于现役私钥对待；

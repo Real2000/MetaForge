@@ -12,22 +12,29 @@
  *  对 canonical 序列化串（customer/edition/expires_at/issued_at/license_key 五字段按字母序键的
  *  JSON.stringify）做 crypto.verify(null, data, publicKey, signature)。
  *
- *  【生产密钥轮换】在签发机执行 node scripts/issue-license.js --private-key <新路径> ...（首次自动
- *  生成新密钥对并打印公钥 hex）→ 把公钥 hex 替换下方 PUBLIC_KEY_HEX 常量（或免改代码：部署机设
- *  环境变量 LICENSE_PUBKEY_HEX 覆盖）→ 新签发 License 全部走新钥；旧 License 到期后自然收敛失效。
+ *  【多公钥 keyring（AR-4，2026-12-01）】内置公钥不再是单个常量而是带 kid 的表（BUILTIN_PUBLIC_KEYS）：
+ *  轮换 = 新钥以新 kid 追加到表头、旧钥保留到其签发 License 全部到期后再删——多钥并存期内新旧 License
+ *  同时有效，消除「换钥当天必然有一批 License 验签失败」的断档。License 的 kid 字段仅作选钥提示、
+ *  不参与签名（canonical 保持五字段，历史无 kid 的 License 全表遍历验签，向后兼容）。
+ *  私钥生命周期（生成/加密/备份/轮换/吊销/台账）见 docs/AR-4签发机私钥托管方案.md。
  */
 const fs = require('fs');
-const dal = require('./dal'); // BE-C1 统一查询出口（方言翻译，租户收敛见 tenantWhere）
 const path = require('path');
 const crypto = require('crypto');
 
-// 【内置公钥】Ed25519 公钥（32 字节 hex）——2026-11-09 第二次轮换（第一轮生产钥 a95707e3…
-//  的私钥随「代码管理」目录误删彻底丢失、成孤儿公钥，当日重换；现私钥在签发机
-// ~/Desktop/APP/license-signing/，600 权限，绝不入库/仓库/部署机）。
-// 【生产密钥轮换】在签发机执行 node scripts/issue-license.js --private-key <新路径> ...（首次自动
-//  生成新密钥对并打印公钥 hex）→ 把公钥 hex 替换下方 PUBLIC_KEY_HEX 常量（或免改代码：部署机设
-//  环境变量 LICENSE_PUBKEY_HEX 覆盖）→ 新签发 License 全部走新钥；旧 License 到期后自然收敛失效。
-const PUBLIC_KEY_HEX = 'b680ca655104ee21e51a278b7b222274a55c9e79252c5a8a0e6b4e178100ad30';
+// 【内置公钥表】Ed25519 公钥（32 字节 hex）+ kid（密钥标识，License 内同名选钥用）。
+//  表序即尝试优先级；k2026-11 = 2026-11-09 第二次轮换的生产钥（第一轮 a95707e3… 的私钥随「代码管理」
+//  目录误删彻底丢失、成孤儿公钥）。现私钥在签发机 ~/Desktop/APP/license-signing/（600 权限），
+//  绝不入库/仓库/部署机——仓库内只允许出现公钥。
+//  【轮换做法】签发机 node scripts/issue-license.js --kid <新kid> --private-key <新路径> ... →
+//  新公钥 {kid, hex} 追加到本表**表头**并随版本发布 → 旧钥保留至其全部 License 到期（或吊销）后再删。
+//  应急口：LICENSE_PUBKEYS（JSON 数组）> LICENSE_PUBKEY_HEX（单钥），均在启动时告警留痕。
+const BUILTIN_PUBLIC_KEYS = [
+  {
+    kid: 'k2026-11',
+    hex: 'b680ca655104ee21e51a278b7b222274a55c9e79252c5a8a0e6b4e178100ad30',
+  },
+];
 // 【已知不安全公钥清单】（P3-9 告警比对基准，不再用于签发）：生效公钥命中任一项时启动告警——
 //  ① 1578bab4…：原始开发/联调测试钥（已随历史源码公开，私钥可能在开发机出现过）；
 //  ② a95707e3…：2026-11-09 第一次轮换的生产钥（私钥随签发目录误删，防有人从恢复工具找回私钥自签）
@@ -63,9 +70,67 @@ function publicKeyFromHex(hex) {
   return crypto.createPublicKey({ key: Buffer.concat([SPKI_PREFIX, raw]), format: 'der', type: 'spki' });
 }
 
-/** 当前生效公钥 hex：环境变量 LICENSE_PUBKEY_HEX 覆盖内置（测试与生产轮换共用此口，refreshLicense() 后生效） */
+/** 生效公钥表：LICENSE_PUBKEYS（JSON 数组，多钥）> LICENSE_PUBKEY_HEX（单钥）> 内置 keyring。
+ *  返回 { keys, source, error }——error 非空即公钥配置异常（调用方按 badpubkey fail-closed），
+ *  与「验签失败」严格区分：换钥排障时先排配置错，再查 License 文件。
+ *  两个覆盖口与 LICENSE_PUBKEY_HEX 同级风险（拿到 shell 者本可自签），故在 loadLicense 统一告警留痕。 */
+function resolveKeyring() {
+  const multi = String(process.env.LICENSE_PUBKEYS || '').trim();
+  const single = String(process.env.LICENSE_PUBKEY_HEX || '').trim();
+  let source = '内置公钥表';
+  let raw = BUILTIN_PUBLIC_KEYS;
+  if (multi) {
+    source = '环境变量 LICENSE_PUBKEYS';
+    try {
+      const arr = JSON.parse(multi);
+      if (!Array.isArray(arr) || !arr.length) return { keys: [], source, error: 'LICENSE_PUBKEYS 需为非空 JSON 数组' };
+      raw = arr.map((k, i) => ({ kid: String((k && k.kid) || `env-${i + 1}`).trim(), hex: String((k && k.hex) || '').trim() }));
+    } catch (e) {
+      return { keys: [], source, error: 'LICENSE_PUBKEYS JSON 解析失败：' + e.message };
+    }
+  } else if (single) {
+    source = '环境变量 LICENSE_PUBKEY_HEX';
+    raw = [{ kid: 'env', hex: single }];
+  }
+  // 逐把校验 64 hex：单把非法只淘汰该把（多钥并存时另一把仍可救场）；全非法才算配置异常
+  const keys = raw
+    .filter((k) => /^[0-9a-fA-F]{64}$/.test(String(k.hex || '').trim()))
+    .map((k) => ({ kid: k.kid || 'k?', hex: String(k.hex).trim().toLowerCase() }));
+  if (!keys.length) return { keys: [], source, error: `${source} 中无合法公钥（需 64 个十六进制字符）` };
+  return { keys, source, error: null };
+}
+
+/** 当前生效公钥表快照（验签自检/文档核对用；公钥本身可公开，不打码） */
+function getPublicKeys() {
+  return resolveKeyring().keys.map((k) => ({ ...k }));
+}
+
+/** 当前生效的首个公钥 hex（兼容旧调用：verify-license.js 缺省公钥、单钥展示场景） */
 function getPublicKeyHex() {
-  return String(process.env.LICENSE_PUBKEY_HEX || PUBLIC_KEY_HEX).trim();
+  const { keys } = resolveKeyring();
+  return keys.length ? keys[0].hex : String(process.env.LICENSE_PUBKEY_HEX || '').trim();
+}
+
+/** 验签：有 kid 时只认该 kid 对应公钥（kid 打错即 fail-closed，不跨钥兜底——否则诊断被静默吞掉）；
+ *  无 kid 时遍历全表（历史 License 向后兼容）。kid 不参与签名：篡改 kid 只会选不到钥或验签失败，
+ *  无法借此提升权限，故无需纳入 canonical（纳入会破坏所有历史 License 的签名串）。
+ *  opts.ignoreKid：调用方已用单一公钥锁定信任源（如 verify-license.js --pubkey），此时 kid 仅作展示，
+ *  不再参与选钥——否则「显式指定新钥 + 新 License 带新 kid」的轮换自检会被误判 badkid。 */
+function verifySignature(keys, lic, opts = {}) {
+  const canonical = canonicalOf(lic);
+  const okWith = (hex) => {
+    if (typeof lic.signature !== 'string' || !lic.signature) return false;
+    try {
+      return crypto.verify(null, Buffer.from(canonical, 'utf8'), publicKeyFromHex(hex), Buffer.from(lic.signature, 'hex'));
+    } catch { return false; } // 签名非 hex 等异常按验签失败处理（fail-closed）
+  };
+  const kid = !opts.ignoreKid && typeof lic.kid === 'string' ? lic.kid.trim() : '';
+  if (kid) {
+    const hit = keys.find((k) => k.kid === kid);
+    if (!hit) return 'badkid';
+    return okWith(hit.hex) ? 'ok' : 'badsig';
+  }
+  return keys.some((k) => okWith(k.hex)) ? 'ok' : 'badsig';
 }
 
 /** dataDir 与 db.js 同款环境变量逻辑（db.js 位于 src-server/、本模块位于 src-server/lib/，故相对路径多退一层） */
@@ -98,45 +163,42 @@ function reasonDescription(r) {
     badsig: '验签失败（内容被篡改或公钥不匹配）',
     badformat: 'License 字段格式非法',
     badedition: 'edition 档位非法',
+    badkid: 'License 指定的密钥标识（kid）不在本机公钥表中（License 由更新版本签发，需升级平台或补公钥）',
     expired: '已过期',
   })[r] || r;
+}
+
+/** 公钥来源与不安全钥的启动告警（F1/P3-9 口径：留审计痕迹 + 心理威慑；只告警不阻塞启动） */
+function warnKeyringSource(keyring) {
+  if (process.env.LICENSE_PUBKEYS || process.env.LICENSE_PUBKEY_HEX) {
+    console.warn(`[edition] 公钥经环境变量覆盖（${keyring.source}）——请确认这是签发机轮换操作，生产部署机不应设置该变量`);
+  }
+  const leaked = keyring.keys.filter((k) => LEGACY_PUBKEY_HEXES.includes(k.hex));
+  if (leaked.length) {
+    console.warn(`[edition] 生效公钥表命中已知不安全公钥清单（${leaked.map((k) => k.kid).join('、')}）——请按 docs/AR-4签发机私钥托管方案.md 轮换并从表内移除`);
+  }
+  if (keyring.error) console.warn(`[edition] 公钥配置异常：${keyring.error}`);
 }
 
 /** 读 + 验签 + 判到期：任何失败显式降级 community（不抛错——启动链路绝不因 License 卡死） */
 function loadLicense() {
   const file = path.join(resolveDataDir(), 'license.json');
-  // V2.2 审查加固（安全 F1）：公钥经环境变量覆盖时显著告警——该口子同时是「shell 权限者自签 License」
-  // 的通道（照签发文档跑命令即可解锁全部特性），留审计痕迹+心理威慑；生产部署机禁设该变量（仅签发机轮换用）
-  if (process.env.LICENSE_PUBKEY_HEX) {
-    console.warn('[edition] 公钥经环境变量 LICENSE_PUBKEY_HEX 覆盖——请确认这是签发机轮换操作，生产部署机不应设置该变量');
-  }
-  // P3-9（2026-11-09）：生效公钥命中已知不安全公钥清单（旧开发测试钥/孤儿钥）时启动告警——
-  //  这些钥的私钥或已公开、或已丢失（防有人从恢复工具找回自签）。独立于 env 来源判断
-  //  （无论内置还是覆盖值命中都告警）
-  if (LEGACY_PUBKEY_HEXES.includes(getPublicKeyHex())) {
-    console.warn('[edition] 当前生效公钥命中已知不安全公钥清单（开发测试钥/孤儿钥）——请按文件头「生产密钥轮换」流程轮换 PUBLIC_KEY_HEX 或经 LICENSE_PUBKEY_HEX 注入生产公钥');
-  }
+  const keyring = resolveKeyring();
+  warnKeyringSource(keyring);
   let lic = null;
   let reason = 'ok';
-  // V2.2 审查加固（Y1）：公钥配置异常（env 覆盖打错字/内置公钥被改坏）独立分类 badpubkey——
-  // 原实现在验签 try-catch 内构建公钥、异常被吞误报 badsig，管理员换公钥会被误导去排查 License 文件
-  let pubKey = null;
-  try { pubKey = publicKeyFromHex(getPublicKeyHex()); } catch { reason = 'badpubkey'; }
+  // V2.2 审查加固（Y1）：公钥配置异常独立分类 badpubkey——原实现把构建公钥的异常吞进验签分支误报 badsig，
+  //  管理员换公钥打错字会被误导去排查 License 文件
+  if (keyring.error) reason = 'badpubkey';
   try {
     if (!fs.existsSync(file)) {
       reason = 'missing';
-    } else if (!pubKey) {
-      lic = null; // 公钥非法：不读文件不验签（fail-closed 降级），reason 保持 'badpubkey'
+    } else if (keyring.error) {
+      lic = null; // 公钥表非法：不读文件不验签（fail-closed 降级），reason 保持 'badpubkey'
     } else {
       lic = JSON.parse(fs.readFileSync(file, 'utf8'));
-      // 验签：Ed25519 对 canonical 串；签名非 hex 等异常一律按「验签失败」处理（fail-closed）
-      const canonical = canonicalOf(lic);
-      const sigOk = typeof lic.signature === 'string' && lic.signature.length > 0 && (() => {
-        try {
-          return crypto.verify(null, Buffer.from(canonical, 'utf8'), pubKey, Buffer.from(lic.signature, 'hex'));
-        } catch { return false; }
-      })();
-      if (!sigOk) { reason = 'badsig'; lic = null; }
+      const verdict = verifySignature(keyring.keys, lic); // 按 kid 选钥；无 kid 遍历全表（向后兼容）
+      if (verdict !== 'ok') { reason = verdict; lic = null; }
       else if (!EDITIONS[lic.edition]) { reason = 'badedition'; lic = null; }
       else if (typeof lic.customer !== 'string' || !lic.customer.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(String(lic.expires_at || '')) || !/^\d{4}-\d{2}-\d{2}$/.test(String(lic.issued_at || ''))) {
         reason = 'badformat'; lic = null; // 签名有效但字段形态非法（防御：签发端 bug / 手工改字段后重签）
@@ -156,9 +218,10 @@ function loadLicense() {
     edition,
     name: EDITIONS[edition].name,
     licensed: !!lic,          // 是否持有效 License（false = 社区版降级态）
-    reason,                   // ok/missing/badjson/badpubkey/badsig/badformat/badedition/expired（诊断用）
+    reason,                   // ok/missing/badjson/badpubkey/badsig/badkid/badformat/badedition/expired（诊断用）
     customer: lic ? lic.customer : null,
     expires_at: lic ? lic.expires_at : null,
+    key_id: lic && typeof lic.kid === 'string' ? lic.kid : null, // 签发密钥标识（仅管理员快照可见，脱敏白名单不含它）
     days_left: daysLeft,
     license_key: lic && lic.license_key ? String(lic.license_key).slice(0, 8) + '…' : null, // 前缀展示（防完整 key 泄露）
   };
@@ -213,6 +276,7 @@ function checkExpiryNotice() {
     const cur = refreshLicense(); // R1 修复：重读重验，运行态过期即时降级
     if (!cur.licensed || cur.days_left == null || cur.days_left < 0 || cur.days_left > 30) return false;
     const { db, now } = require('../db'); // 懒加载：本模块被无 DB 场景（纯函数测试）引用时不触发建库
+    const dal = require('./dal'); // 同理懒加载：scripts/issue-license.js 与 verify-license.js 引入本模块做纯验签，签发机上不得连锁建库
     const title = `License 将于 ${cur.days_left} 天后到期`;
     // 收件人：全体启用管理员（Y5：硬编码 admin 在多管理员/自定义用户名部署下无人可见）
     const admins = dal.q("SELECT username FROM users WHERE role='admin' AND status=1");
@@ -231,4 +295,4 @@ function checkExpiryNotice() {
 
 // V2.3 审查加固（P2-4/S2-4）：publicKeyFromHex / localDateStr 一并导出——scripts/verify-license.js 复用而非照抄，
 // 消灭 SPKI 封装与日期算式的双实现漂移（轮换自检工具与服务端验签必须同源）
-module.exports = { EDITIONS, currentEdition, hasFeature, requireFeature, refreshLicense, checkExpiryNotice, getPublicKeyHex, editionBanner, canonicalOf, reasonDescription, publicKeyFromHex, localDateStr, LEGACY_PUBKEY_HEXES };
+module.exports = { EDITIONS, currentEdition, hasFeature, requireFeature, refreshLicense, checkExpiryNotice, getPublicKeyHex, getPublicKeys, resolveKeyring, verifySignature, editionBanner, canonicalOf, reasonDescription, publicKeyFromHex, localDateStr, LEGACY_PUBKEY_HEXES };
