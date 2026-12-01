@@ -534,5 +534,11 @@ function mountPwdChange() {
   };
 }
 
+// AR-3（2026-12-01）：CSP 收紧配套——data-hash 导航委托（替代内联 onclick，script-src 不再依赖 'unsafe-inline'）
+document.addEventListener('click', (e) => {
+  const el = e.target && e.target.closest ? e.target.closest('[data-hash]') : null;
+  if (el) { e.preventDefault(); location.hash = el.getAttribute('data-hash'); }
+});
+
 window.addEventListener('hashchange', route);
 route();

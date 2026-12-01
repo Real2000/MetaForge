@@ -64,19 +64,57 @@ app.set('trust proxy', trustProxySetting());
 
 // SEC-06 全局安全响应头（2026-11-22）：任意响应统一注入，防 MIME 嗅探/点击劫持/信息外泄。
 // HSTS 仅生产（或 AGENT_ENABLE_HSTS=1）启用，避免本地 HTTP 开发被浏览器强制 HTTPS。
-// CSP 先以 Report-Only 下发（不破坏 SPA 内联脚本/样式），观察无大规模违规后再切强制。
-// 分享页 /share/* 需要被白名单域名 iframe 嵌入：跳过此处 X-Frame-Options，交由该路由动态下发 frame-ancestors。
+// AR-3（2026-12-01）：CSP 正式收紧——Report-Only 转强制下发。
+//   script-src 由 'unsafe-inline' 收敛为「静态入口内联脚本哈希白名单」（index.html 唯一内联段=Service Worker 注册；
+//   全站内联 onclick 已重构为 data-hash 委托，public/ 零内联处理器）；style-src 保留 'unsafe-inline'
+//   （SPA 模板大量动态 <style>/style 属性，样式注入非 XSS 主面，属已知收尾项）。
+//   违规经 report-uri 落 logs/csp-violations.log（60s 同键去重节流）——观察期取证后按需再收紧。
+//   分享页 /share/* 需要被白名单域名 iframe 嵌入：跳过此处，交由该路由动态下发 frame-ancestors（单条策略）。
 const isProd = process.env.NODE_ENV === 'production' || process.env.AGENT_ENABLE_HSTS === '1';
-const APP_CSP_REPORT_ONLY = [
+// 内联脚本哈希必须与 public/index.html 的 <script> 内容逐字节一致（smoke 锚定防漂移）。
+const APP_CSP = [
   "default-src 'self'",
   "img-src 'self' data: blob: https:",
+  "media-src 'self' data: blob: https:",
   "style-src 'self' 'unsafe-inline'",
-  "script-src 'self' 'unsafe-inline'",
-  "connect-src 'self'",
+  "script-src 'self' 'sha256-oGD2uyNSmMD6VGRDxrkSEJEoM0Ruuw/T/1+hRDIJm2A='",
+  "connect-src 'self' ws: wss:",
+  "frame-src 'self' https: data: blob:",
+  "worker-src 'self' blob:",
   "font-src 'self' data:",
   "base-uri 'self'",
   "frame-ancestors 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+  "report-uri /api/csp-report",
 ].join('; ');
+
+// CSP 违规报告收集（AR-3 观察期）：浏览器以 application/csp-report 上报；永不 5xx、同键 60s 去重防报告风暴。
+const CSP_LOG = path.join(__dirname, 'logs', 'csp-violations.log');
+const _cspSeen = new Map();
+const cspBody = express.json({ type: ['application/csp-report', 'application/reports+json', 'application/json'], limit: '64kb' });
+app.post('/api/csp-report', cspBody, (req, res) => {
+  try {
+    const b = req.body || {};
+    const v = Array.isArray(b) ? (b[0] || {}) : (b['csp-report'] || b);
+    const rec = {
+      at: new Date().toISOString(),
+      directive: v['violated-directive'] || v.effectiveDirective || '',
+      blocked: v['blocked-uri'] || v.blockedURL || '',
+      doc: v['document-uri'] || v.documentURI || '',
+      sample: String(v['script-sample'] || v.sample || '').slice(0, 200),
+    };
+    const key = rec.directive + '|' + rec.blocked + '|' + rec.doc;
+    const t = Date.now();
+    if (t - (_cspSeen.get(key) || 0) > 60000) {
+      _cspSeen.set(key, t);
+      if (_cspSeen.size > 500) for (const [k, ts] of _cspSeen) if (t - ts > 300000) _cspSeen.delete(k);
+      fs.appendFileSync(CSP_LOG, JSON.stringify(rec) + '\n');
+    }
+  } catch { /* 报告通道静默失败，不影响业务 */ }
+  res.status(204).end();
+});
+
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -84,7 +122,7 @@ app.use((req, res, next) => {
   if (isProd) res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
   if (!String(req.path).startsWith('/share/')) {
     res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-    res.setHeader('Content-Security-Policy-Report-Only', APP_CSP_REPORT_ONLY);
+    res.setHeader('Content-Security-Policy', APP_CSP);
   }
   next();
 });

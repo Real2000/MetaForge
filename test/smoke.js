@@ -12803,6 +12803,41 @@ print('PY_OK')
     });
   }
 
+  // ==================== M13 · AR-3 CSP 正式收紧（2026-12-01） ====================
+  console.log('【M13 AR-3】CSP 强制下发：脚本哈希白名单 / 零内联处理器 / 违规报告通道');
+  {
+    await t('AR-3：CSP 强制下发（非 Report-Only）且 script-src 为哈希白名单', () => {
+      const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+      assert.ok(/res\.setHeader\('Content-Security-Policy', APP_CSP\)/.test(src), '应强制下发 CSP（不再 Report-Only）');
+      assert.ok(!/Content-Security-Policy-Report-Only/.test(src), 'Report-Only 应退场');
+      assert.ok(/script-src 'self' 'sha256-/.test(src), 'script-src 应为哈希白名单');
+      assert.ok(!/script-src 'self' 'unsafe-inline'/.test(src), 'script-src 不得含 unsafe-inline');
+    });
+
+    await t('AR-3：内联脚本哈希与 public/index.html 逐字节一致（防漂移）', () => {
+      const crypto = require('crypto');
+      const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+      const m = html.match(/<script>([\s\S]*?)<\/script>/);
+      assert.ok(m, 'index.html 应有唯一内联脚本（Service Worker 注册）');
+      const h = 'sha256-' + crypto.createHash('sha256').update(m[1], 'utf8').digest('base64');
+      const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+      assert.ok(src.includes(h), 'server.js 的 CSP 哈希应与 index.html 内联脚本一致（改一处必须同步另一处）');
+    });
+
+    await t('AR-3：public 零内联事件处理器 + data-hash 委托 + 违规报告端点', () => {
+      const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap(d => d.isDirectory() ? walk(path.join(dir, d.name)) : [path.join(dir, d.name)]);
+      const files = walk(path.join(__dirname, '..', 'public'))
+        .filter(f => /\.(js|html)$/.test(f) && !f.includes(path.sep + 'vendor' + path.sep)); // vendor 第三方包不纳入（属性赋值非 inline 语义）
+      const offenders = files.filter(f => /on(click|change|input|submit)=["']/.test(fs.readFileSync(f, 'utf8'))); // 仅 HTML 属性形态（引号包裹）
+      assert.deepStrictEqual(offenders, [], 'public 内联事件处理器应为零：' + offenders.join(','));
+      const app = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'app.js'), 'utf8');
+      assert.ok(/closest\('\[data-hash\]'\)/.test(app), 'data-hash 全局委托应存在（内联 onclick 的替代路径）');
+      const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+      assert.ok(/app\.post\('\/api\/csp-report'/.test(src), '违规报告端点应存在');
+      assert.ok(/csp-violations\.log/.test(src), '违规日志落盘应存在');
+    });
+  }
+
   // ==================== M9 · XC-2 达梦方言 upsert 降级（2026-11-25） ====================
   console.log('【M9 XC-2】跨方言 upsert 生成器（lib/upsert.js）三方言分支 + 8 处业务位清零');
   {

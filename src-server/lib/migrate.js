@@ -942,6 +942,15 @@ const ALL_MIGRATIONS = [
     db.exec('DROP INDEX IF EXISTS idx_kb_chunks_tsv2');
     // 回滚后单列形态由 143 up 重放恢复（down 逆序：145 先拆复合 → 143 down 再整体清理/重放）
   } },
+  // === AR-5 性能优化轮（2026-12-01，M13）：通知铃铛热路径索引 ===
+  // 铃铛轮询为主界面高频查询（username=me OR username='*' ORDER BY id DESC LIMIT n）——此前 notifications
+  // 仅有主键，随通知量增长会退化为全表扫（当前 1ms/18 行，索引为增长保底）。三方言均支持普通 CREATE INDEX；
+  // dm 的 IF NOT EXISTS 兼容性归属 M9 评估，异常时静默跳过（索引缺失仅影响性能，不阻断启动）。
+  { id: 146, name: 'notifications 热路径索引 (username, id)（AR-5）', up: (ctx) => {
+    try { ctx.db.exec('CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(username, id)'); } catch { /* 方言兼容兜底（M9 评估） */ }
+  }, down: ({ db }) => {
+    try { db.exec('DROP INDEX IF EXISTS idx_notifications_user'); } catch { /* 对称 no-op */ }
+  } },
 ];
 
 module.exports = {

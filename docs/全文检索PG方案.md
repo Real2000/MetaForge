@@ -101,8 +101,20 @@ P50 1.5s ≈ MATCH 86ms + **向量通道哈希降级段 ~1.4s**（候选 500 块
 
 低频词/无命中词的 MATCH 尾部（0.5-2.4s）：planner 在「LIMIT 早停」赌注下选 Seq 扫（RLS 行过滤
 不可索引化 + 高频 2-gram 的 posting bitmap 成本评估）——已固化 ANALYZE（防统计失真误判）+ 复合
-GIN（形态保底）；**根治方向**（下版）：候选查询包事务 + `SET LOCAL` 强制索引、或 tsquery 高频词
-动态裁剪（需运行时词频探测），均需 planner×RLS 深水区专项验证，边际成本陡增故列排期。
+GIN（形态保底）。
+
+> **AR-2 深水区实测收口（2026-12-01，M13）**：根因已用 10 万块演练库（pg5_drill/kb#4）逐层隔离确认——
+> **RLS 安全栅栏 × `@@` 非 leakproof**：`pg_operator` 实测 `ts_match_vq.proleakproof = false`，
+> 安全栅栏下该算子不能下推为索引条件 →
+> ① superuser（无 RLS）：`kb_id=4 AND bm25_tsv @@ tsq` 走复合 GIN **0.7ms**（零命中 0 行）；
+> ② mt7_app（RLS 生效）：同一查询 Seq Scan **1.3~4.7s**（每行还需两次 `current_setting` 策略求值）；
+> ③ 强制索引（`SET enable_seqscan=off`）退化更差：复合 GIN 只剩 kb_id 键可用（bitmap 10 万行 → 堆重查 1.2~2.5s）；
+> ④ 单列 GIN 同样不可用（同受安全栅栏约束，且 `random_page_cost=1.1` / VACUUM / ANALYZE 均不改变计划）。
+> **结论归档**：属 PostgreSQL 架构约束（非查询缺陷/非统计失真），泄漏证明包装器（LEAKPROOF 函数）
+> 在多租户内容检索上构成信息侧信道、不予采纳；BYPASSRLS 定义者函数方案涉及新特权角色与 kingbase
+> 兼容不确定性，列远期备选（需安全评审）。**影响边界**：仅 10 万块单库量级尾部（~1-4s）；
+> 生产 <1 千块全路径毫秒级；单库 ≥5 万块时按 runbook 前置评估。**监控口径**：慢查询日志关注
+> `bm25_tsv` Seq Scan >500ms 即触发复评。
 
 RRF 阈值校准（原 §4-⑤）：候选集形态下零命中 46/50→4/50，**阈值问题随候选集 rank 域收窄自然消解**——不改动 threshold 语义（保持 0.01 缺省，零调用面变更风险）。
 

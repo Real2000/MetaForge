@@ -19,7 +19,7 @@ export async function render(el, params) {
     const j = await api('/agents');
     agent = j.data.find(a => a.id === id) || null;
     if (!agent) {
-      el.innerHTML = `<div class="empty-box"><div class="big">🤖</div>${t('智能体不存在或未发布')}<button class="btn" style="margin-top:12px" onclick="location.hash='#/agents'">${t('返回列表')}</button></div>`;
+      el.innerHTML = `<div class="empty-box"><div class="big">🤖</div>${t('智能体不存在或未发布')}<button class="btn" style="margin-top:12px" data-hash="#/agents">${t('返回列表')}</button></div>`;
       return;
     }
   }

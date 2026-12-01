@@ -52,7 +52,7 @@ export async function render(el, params) {
     // 协作成员选择数据源（P3）：失败不阻塞页面
     try { members = (await api('/agents/members')).data || []; } catch { }
   } catch (e) {
-    el.innerHTML = `<div class="empty-box"><div class="big">⚠️</div>${esc(e.message || t('加载失败'))}<button class="btn" style="margin-top:12px" onclick="location.hash='${me.role === 'admin' ? '#/admin/agents' : '#/agents'}'">${t('返回')}</button></div>`;
+    el.innerHTML = `<div class="empty-box"><div class="big">⚠️</div>${esc(e.message || t('加载失败'))}<button class="btn" style="margin-top:12px" data-hash="${me.role === 'admin' ? '#/admin/agents' : '#/agents'}">${t('返回')}</button></div>`;
     return;
   }
 

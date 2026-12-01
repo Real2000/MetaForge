@@ -1,5 +1,10 @@
 (async function () {
   const token = location.pathname.split('/').pop();
+  // AR-3（2026-12-01）：CSP 收紧配套——data-reload 委托（替代内联 onclick，share 页零内联处理器）
+  document.addEventListener('click', (e) => {
+    const el = e.target && e.target.closest ? e.target.closest('[data-reload]') : null;
+    if (el) location.reload();
+  });
   const $ = s => document.querySelector(s);
   let info = null, sid = null, streaming = false;
 
@@ -98,15 +103,15 @@
                       <b>回执信息</b><br>任务 ID：<span class="mono">${j.runId}</span><br>状态：${j.status}<br>${ev === 'done' ? '完成时间：' + (j.finishedAt || '') : ''}<br>
                       <pre style="margin:8px 0 0;font-size:11px;background:#f3f4f6;padding:8px;border-radius:6px;max-height:200px;overflow:auto">${JSON.stringify(j.inputs || payload, null, 2)}</pre>
                     </div>
-                    <button class="send-btn" onclick="location.reload()" style="margin-top:16px;padding:8px 28px">返回</button></div>`;
+                    <button class="send-btn" data-reload style="margin-top:16px;padding:8px 28px">返回</button></div>`;
                 }
                 if (ev === 'error') {
-                  form.innerHTML = `<div style="text-align:center;padding:32px"><div style="font-size:40px">⚠️</div><h2>提交失败</h2><p style="color:#dc2626">${j.msg}</p><button class="send-btn" onclick="location.reload()" style="margin-top:12px">重试</button></div>`;
+                  form.innerHTML = `<div style="text-align:center;padding:32px"><div style="font-size:40px">⚠️</div><h2>提交失败</h2><p style="color:#dc2626">${j.msg}</p><button class="send-btn" data-reload style="margin-top:12px">重试</button></div>`;
                 }
               }
             }
           } catch (e) {
-            form.innerHTML = `<div style="text-align:center;padding:32px"><div style="font-size:40px">⚠️</div><h2>提交失败</h2><p style="color:#dc2626">${escH(e.message)}</p><button class="send-btn" onclick="location.reload()" style="margin-top:12px">重试</button></div>`;
+            form.innerHTML = `<div style="text-align:center;padding:32px"><div style="font-size:40px">⚠️</div><h2>提交失败</h2><p style="color:#dc2626">${escH(e.message)}</p><button class="send-btn" data-reload style="margin-top:12px">重试</button></div>`;
           }
         };
       } else {
