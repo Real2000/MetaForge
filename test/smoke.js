@@ -11574,7 +11574,7 @@ print('PY_OK')
 
   await t('BE-B4：版本号单一来源——关键文件不再硬编码平台版本', async () => {
     const v = require('../src-server/lib/version');
-    assert.strictEqual(v.PLATFORM_VERSION, 'p5.37', '平台版本常量');
+    assert.strictEqual(v.PLATFORM_VERSION, 'V1.0', '平台版本常量（软著首次登记口径，与鉴别材料页眉一致）');
     assert.strictEqual(v.OPENAPI_VERSION, '3.1.0', 'OpenAPI 版本常量');
     for (const f of ['src-server/routes/a2a.js', 'src-server/routes/api-docs.js', 'src-server/routes/openapi.js', 'cli/cli.js']) {
       const src = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
