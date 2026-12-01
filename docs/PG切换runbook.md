@@ -153,7 +153,7 @@ psql "<PG_CONN>" -At -c "SET app.tenant_id='platform'; SELECT COUNT(*) FROM mess
 
 - 全文检索 FTS5 影子表不迁（PG 方言建表跳过）——BM25 走内存通道（retriever 方言判定），召回结果不回退；
 - `ops` 每日备份 `VACUUM INTO` 在 PG 模式静默降级（sqlite 专有）——**PG 侧备份须另行安排 pg_dump**（M7 OPS-3 排期，切换前必须有临时 crontab 兜底）；
-- 结构锚点告警：切换后 PG 端首次自算锚点，可能有一条 `[migrate] 结构漂移告警`——属预期，跑一次 `node scripts/migrate.js up` 即重锚消除。
+- 结构锚点告警：切换后 PG 端首次自算锚点，可能有一条 `[migrate] 结构漂移告警`——属预期（sqlite 锚点跨方言口径差 + 惰性建表补列时序），重锚后重启收敛（SW-2 实测：首启告警 → 第三次启动 0 告警），跑一次 `node scripts/migrate.js up` 并重启即重锚消除。
 
 ---
 
@@ -201,6 +201,7 @@ sqlite 快照自 S2 起保留 **7 天**（D-5 拍板），过期后由值班删�
 | 三 | 生产补列落地后终形态 | 124 表 / 2683 行全 diff=0、无警告；生产重启健康检查通过、锚点重锚一致 |
 | 四 | **本 runbook 全流程验收演练**（S1~S7 + 回滚，演练库 metaforge） | 切换全程 35 秒（S4 建链 5s + S5 搬运 3.6s + S7 启动+健康检查 7s）；**验收锚点 8/8 一致**（users/tenants/agents/sessions/messages/kb_chunks/workflow_runs/op_logs 双侧计数全等）；RLS 抽查：业务角色无上下文 messages=0 行（FORCE 拦截）、platform 逃逸=309 行；序列健康三表 seq=MAX+1；**回滚 RTO 实测 10 秒**（目标 ≤30 分钟）；演练库已按数据最小化原则 DROP |
 | 五 | **SW-1 切换前置复检**（2026-11-25，生产 VACUUM INTO 快照实搬，演练库 metaforge_sw1） | S4 建链 145/145 迁移 + RLS 68 表 + health OK；S5 **124 表 / 2929 行 diff=0（3.7s）**——实跑生产快照抓出并修复两个窗口必炸点：①sqlite-vec 虚表组 fail-fast（自动跳过）②embedding 三态混存（文本→AI-02 BLOB 转换，直转字节会令向量静默失效）；八表锚点双侧全等；回退演练：**热重启 1s**（切换夜真实形态），隔离目录首启 75s 为当日 ops 补跑一次性成本；dailyBackupPg 真实起服上下文端到端跑通；`npm run sw-verify` 验收工具交付并 E2E 全绿 |
+| 六 | **SW-2 生产切换执行**（2026-12-01 10:00 窗口；用户拍板由 12-05 提前至当日，12-05 窗口取消） | **一次成功，零回滚**：S1 停服+S2 快照 6s → S3 建库（metaforge OWNER mt7_app）→ S4 建链 7s（145/145 迁移 + RLS 68 表 + 租户列注入）→ S5 搬运 5s（**124 表 / 2981 行 diff=0**，序列同步 120 表，bm25_tsv 回填 68 行）→ S6 db.env → S7 启动+health；`sw-verify` **三次复跑全绿**（八表锚点双侧全等：users 8 / tenants 1 / agents 38 / sessions 92 / messages 309 / kb_chunks 68 / workflow_runs 62 / op_logs 1375；RLS 三态 0/0/38；序列 8 表 last≥max）。结构漂移告警实测：首启告警 sso_providers/_config（sqlite 锚点跨方言口径差 + 惰性建表补列时序）→ 重锚后第三次启动 **0 告警**收敛（原「一次 up 即消」口径修正为「重锚+重启收敛」）。sqlite 快照 `platform.db.bak-20261201-100134` 冻结保留（D-5 7 天）；切换全程平台停机约 3 分钟（含验收文档操作），核心 S1~S7 约 40 秒 |
 
 实测基线：搬运 3.6 秒 / 2683 行；PG 模式全链冷启动 5.87s；生产 PG 模式启动+健康检查 7s；回滚（停-删-启-健康检查）10s；SW-1 生产快照实搬 2929 行 / 3.7s、回退热重启 1s（隔离目录首启含当日 ops 补跑 75s——切换夜回退目标目录为生产 data，当日任务已跑过，属热形态）。
 
