@@ -12,7 +12,7 @@ import { t } from '../i18n.js';
 
 // 节点类型注册表（V2 type 名：start/llm/tool/agent/if-else/end + P5.2：code/iteration/assign）
 export const NODE_TYPES = {
-  start:   { icon: '🟦', color: '#1d4ed8', label: t('开始（输入）'), def: { title: t('开始（输入）'), variables: [], session_vars: [] } },
+  start:   { icon: '🟦', color: '#1a3fc2', label: t('开始（输入）'), def: { title: t('开始（输入）'), variables: [], session_vars: [] } },
   llm:     { icon: '🟣', color: '#7c3aed', label: t('大模型'), def: { title: t('大模型'), model: '', system_prompt: '', prompt: '', max_tokens: 1024, temperature: 0.7, output_schema: '', context: { use_history: false, rounds: 3 } } },
   tool:    { icon: '🟠', color: '#ea580c', label: t('工具'), def: { title: t('工具'), toolId: 'web_search', args: '{}' } },
   agent:   { icon: '🧠', color: '#0284c7', label: t('子智能体'), def: { title: t('子智能体'), agentId: '', input: '{{#start.input#}}' } },
@@ -24,7 +24,7 @@ export const NODE_TYPES = {
     { label: 'ELSE', isFallback: true, conditions: [] },
   ] } },
   // P5.6 体验进阶三节点
-  answer:  { icon: '💬', color: '#2563eb', label: t('直接回复'), def: { title: t('直接回复'), text: '{{#start.input#}}' } },
+  answer:  { icon: '💬', color: '#2452e4', label: t('直接回复'), def: { title: t('直接回复'), text: '{{#start.input#}}' } },
   classifier: { icon: '🎯', color: '#c026d3', label: t('问题分类器'), def: { title: t('问题分类器'), categories: [{ name: t('闲聊') }, { name: t('业务咨询') }], instruction: '', model: '' } },
   aggregator: { icon: '🔀', color: '#0d9488', label: t('变量聚合器'), def: { title: t('变量聚合器'), sources: [{ variable: '' }], mode: 'first' } },
   knowledge: { icon: '📚', color: '#059669', label: t('知识库检索'), def: { title: t('知识库检索'), kb_id: '', query: '{{#start.input#}}', top_n: 5, threshold: '', rerank_enabled: '', rerank_model: '', metadata_filter: '', rewrite: true } },
@@ -107,7 +107,7 @@ export function createCanvas(root, opts = {}) {
     .cv-lib{width:216px;flex-shrink:0;background:var(--card,#fff);border-right:1px solid var(--border,#e5e7eb);overflow-y:auto;padding:10px 0}
     .cv-lib .grp{margin:6px 12px 4px;font-size:11px;color:var(--text-3,#9ca3af);letter-spacing:1px;font-weight:600}
     .cv-lib .card{display:flex;align-items:center;gap:8px;margin:4px 10px;padding:8px 10px;border-radius:8px;background:var(--card,#fff);border:1px solid var(--border,#e5e7eb);cursor:grab;user-select:none;transition:.12s}
-    .cv-lib .card:hover{border-color:var(--brand,#2563eb);box-shadow:0 2px 8px rgba(37,99,235,.12)}
+    .cv-lib .card:hover{border-color:var(--brand,#2452e4);box-shadow:0 2px 8px rgba(36,82,228,.12)}
     .cv-lib .card:active{cursor:grabbing}
     .cv-lib .card .ic{width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;flex-shrink:0}
     .cv-lib .card .nm{font-size:12.5px;color:var(--text,#374151);line-height:1.25}
@@ -119,24 +119,24 @@ export function createCanvas(root, opts = {}) {
     .cv-svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
     .cv-svg path{pointer-events:stroke}
     .cv-node{position:absolute;width:212px;background:var(--card,#fff);border:1px solid var(--border,#d1d5db);border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,.06);user-select:none}
-    .cv-node.sel{border-color:var(--brand,#2563eb);box-shadow:0 0 0 3px rgba(37,99,235,.15)}
+    .cv-node.sel{border-color:var(--brand,#2452e4);box-shadow:0 0 0 3px rgba(36,82,228,.15)}
     /* P5.3 调试可视化：节点运行状态 */
-    .cv-node.running{border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.18);animation:cvpulse 1.2s ease-in-out infinite}
+    .cv-node.running{border-color:#2452e4;box-shadow:0 0 0 3px rgba(36,82,228,.18);animation:cvpulse 1.2s ease-in-out infinite}
     .cv-node.success{border-color:#059669;box-shadow:0 0 0 2px rgba(5,150,105,.12)}
     .cv-node.error{border-color:#dc2626;box-shadow:0 0 0 2px rgba(220,38,38,.12)}
     .cv-node.skipped{opacity:.5}
     .cv-node.preset{opacity:.75;border-style:dashed}
     .cv-status{padding:4px 10px 6px;border-top:1px dashed var(--border,#eef0f3);font-size:10.5px;display:flex;gap:6px;align-items:center;min-height:18px;color:var(--text-2,#6b7280)}
     .cv-status .err{color:#dc2626;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
-    .cv-spin{width:11px;height:11px;border:2px solid #bfdbfe;border-top-color:#2563eb;border-radius:50%;animation:cvspin .8s linear infinite;flex-shrink:0}
+    .cv-spin{width:11px;height:11px;border:2px solid #bfdbfe;border-top-color:#2452e4;border-radius:50%;animation:cvspin .8s linear infinite;flex-shrink:0}
     /* P5.10 流式调试：LLM 节点逐字预览（尾部跟随；JS 侧 scrollLeft 对齐右端） */
     .cv-stream{color:var(--text-2,#6b7280);flex:1;overflow-x:auto;white-space:nowrap;max-height:18px;line-height:18px;font-size:10.5px}::-webkit-scrollbar{height:0}
     @keyframes cvspin{to{transform:rotate(360deg)}}
-    @keyframes cvpulse{0%,100%{box-shadow:0 0 0 3px rgba(37,99,235,.18)}50%{box-shadow:0 0 0 6px rgba(37,99,235,.08)}}
+    @keyframes cvpulse{0%,100%{box-shadow:0 0 0 3px rgba(36,82,228,.18)}50%{box-shadow:0 0 0 6px rgba(36,82,228,.08)}}
     .cv-json{white-space:pre-wrap;word-break:break-all;background:var(--surface-2,#f3f4f6);border-radius:8px;padding:8px 10px;font-family:ui-monospace,monospace;font-size:10.5px;line-height:1.6;max-height:220px;overflow-y:auto}
     .cv-prop-tabs{display:flex;gap:0;border-bottom:1px solid var(--border,#eef0f3);margin-bottom:10px}
     .cv-prop-tabs button{flex:1;padding:6px 0;border:none;background:none;cursor:pointer;font-size:12px;color:var(--text-3,#9ca3af);border-bottom:2px solid transparent}
-    .cv-prop-tabs button.on{color:var(--brand,#2563eb);border-bottom-color:var(--brand,#2563eb);font-weight:600}
+    .cv-prop-tabs button.on{color:var(--brand,#2452e4);border-bottom-color:var(--brand,#2452e4);font-weight:600}
     .cv-node .nh{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--border,#eef0f3);cursor:grab}
     .cv-node .nh:active{cursor:grabbing}
     .cv-node .nh .ic{width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;flex-shrink:0}
@@ -146,7 +146,7 @@ export function createCanvas(root, opts = {}) {
     .cv-node .nh .del:hover{color:#dc2626;background:#fee2e2}
     .cv-node .nb{padding:7px 10px;font-size:11px;color:var(--text-2,#6b7280);line-height:1.5;min-height:20px;max-height:52px;overflow:hidden}
     .cv-anchor-in{position:absolute;left:-7px;top:26px;width:12px;height:12px;border-radius:50%;background:#fff;border:2.5px solid var(--text-3,#9ca3af);cursor:crosshair;z-index:2}
-    .cv-anchor-out{position:absolute;right:-7px;width:12px;height:12px;border-radius:50%;background:#fff;border:2.5px solid var(--brand,#2563eb);cursor:crossbar;z-index:2}
+    .cv-anchor-out{position:absolute;right:-7px;width:12px;height:12px;border-radius:50%;background:#fff;border:2.5px solid var(--brand,#2452e4);cursor:crossbar;z-index:2}
     /* P5.11 异常分支出口：红色小端口（节点底部中央；仅失败时激活） */
     .cv-anchor-err{position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);width:12px;height:12px;border-radius:50%;background:#fff;border:2.5px solid #dc2626;cursor:crosshair;z-index:3}
     .cv-anchor-err:hover{transform:translateX(-50%) scale(1.3);box-shadow:0 0 0 4px rgba(220,38,38,.18)}
@@ -159,13 +159,13 @@ export function createCanvas(root, opts = {}) {
     .cv-branch-row{display:flex;align-items:center;justify-content:flex-end;gap:6px;padding:3px 10px;font-size:10.5px;color:var(--text-2,#6b7280);position:relative}
     .cv-tools{position:absolute;left:14px;bottom:14px;display:flex;gap:6px;z-index:5}
     .cv-tools button{width:30px;height:30px;border-radius:8px;border:1px solid var(--border,#d1d5db);background:var(--card,#fff);cursor:pointer;font-size:13px;color:var(--text-2,#6b7280)}
-    .cv-tools button:hover{border-color:var(--brand,#2563eb);color:var(--brand,#2563eb)}
+    .cv-tools button:hover{border-color:var(--brand,#2452e4);color:var(--brand,#2452e4)}
     .cv-tools button:disabled{opacity:.4;cursor:not-allowed}
     /* P5.4 变量选择浮层 */
     .cv-varpop{position:absolute;z-index:60;background:var(--card,#fff);border:1px solid var(--border,#d1d5db);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.14);max-height:230px;overflow-y:auto;min-width:220px;font-size:12px}
     .cv-varpop .vh{padding:6px 10px;font-size:10.5px;color:var(--text-3,#9ca3af);border-bottom:1px solid var(--border,#eef0f3);position:sticky;top:0;background:var(--card,#fff)}
     .cv-varpop .vi{padding:6px 10px;cursor:pointer;display:flex;gap:6px;align-items:center}
-    .cv-varpop .vi:hover,.cv-varpop .vi.act{background:var(--surface-3,#eff6ff);color:var(--brand,#2563eb)}
+    .cv-varpop .vi:hover,.cv-varpop .vi.act{background:var(--surface-3,#eff6ff);color:var(--brand,#2452e4)}
     .cv-varpop .vi code{font-family:ui-monospace,monospace;font-size:10.5px;color:var(--text-3,#9ca3af)}
     .cv-varpop .empty{padding:10px;color:var(--text-3,#9ca3af)}
     /* P5.4 坏引用标红 */
@@ -174,7 +174,7 @@ export function createCanvas(root, opts = {}) {
     /* P5.4 小地图 */
     .cv-minimap{position:absolute;right:14px;bottom:14px;z-index:5;width:170px;height:104px;background:rgba(255,255,255,.92);border:1px solid var(--border,#d1d5db);border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.08);overflow:hidden;cursor:pointer}
     .cv-minimap .mm-node{position:absolute;border-radius:2px}
-    .cv-minimap .mm-view{position:absolute;border:1.5px solid var(--brand,#2563eb);border-radius:3px;background:rgba(37,99,235,.06)}
+    .cv-minimap .mm-view{position:absolute;border:1.5px solid var(--brand,#2452e4);border-radius:3px;background:rgba(36,82,228,.06)}
     .cv-zoomlab{position:absolute;left:56px;bottom:19px;font-size:11px;color:var(--text-3,#9ca3af);z-index:5}
     .cv-prop{width:300px;flex-shrink:0;border-left:1px solid var(--border,#e5e7eb);background:var(--card,#fff);overflow-y:auto;padding:14px 16px}
     .cv-prop h4{margin:0 0 4px;font-size:13px;color:var(--text,#111827)}
@@ -189,7 +189,7 @@ export function createCanvas(root, opts = {}) {
     /* P5.6 画布搜索：非匹配节点变暗 + 定位闪烁 */
     .cv-node.dim{opacity:.18}
     .cv-node.flash{animation:cvflash 1.4s ease-out}
-    @keyframes cvflash{0%{box-shadow:0 0 0 8px rgba(37,99,235,.55)}100%{box-shadow:0 0 0 0 rgba(37,99,235,0)}}
+    @keyframes cvflash{0%{box-shadow:0 0 0 8px rgba(36,82,228,.55)}100%{box-shadow:0 0 0 0 rgba(36,82,228,0)}}
     .cv-search{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:8;display:flex;gap:6px;align-items:center;background:var(--card,#fff);border:1px solid var(--border,#d1d5db);border-radius:10px;padding:6px 8px;box-shadow:0 6px 18px rgba(0,0,0,.12)}
     .cv-search input{border:1px solid var(--border,#e5e7eb);border-radius:6px;padding:4px 8px;font-size:12px;width:220px;outline:none}
     .cv-search .cnt{font-size:11px;color:var(--text-3,#9ca3af);white-space:nowrap}
@@ -203,8 +203,8 @@ export function createCanvas(root, opts = {}) {
     .cv-gcard .gt{font-weight:600;font-size:12.5px;display:flex;align-items:center;gap:6px}
     .cv-gcard .gc{font-size:10.5px;color:var(--text-3,#9ca3af);margin-top:3px}
     .cv-selbar{position:absolute;left:50%;top:52px;transform:translateX(-50%);z-index:8;display:flex;gap:6px;background:var(--card,#fff);border:1px solid var(--border,#d1d5db);border-radius:10px;padding:5px 8px;box-shadow:0 6px 18px rgba(0,0,0,.12)}
-    .cv-rubber{position:absolute;border:1.5px dashed #2563eb;background:rgba(37,99,235,.08);pointer-events:none;z-index:7;border-radius:4px}
-    .cv-node.grp-sel{border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.18)}
+    .cv-rubber{position:absolute;border:1.5px dashed #2452e4;background:rgba(36,82,228,.08);pointer-events:none;z-index:7;border-radius:4px}
+    .cv-node.grp-sel{border-color:#2452e4;box-shadow:0 0 0 3px rgba(36,82,228,.18)}
     /* P5.15 画布便签（Figma sticky note）：双击空白创建，纯注释不参与执行 */
     .cv-note{position:absolute;background:var(--nc,#fef08a);border-radius:4px 10px 10px 10px;box-shadow:0 3px 10px rgba(0,0,0,.14);z-index:1;display:flex;flex-direction:column;overflow:hidden}
     .cv-note:hover{box-shadow:0 6px 16px rgba(0,0,0,.2)}
@@ -363,7 +363,7 @@ export function createCanvas(root, opts = {}) {
     if (rs.status === 'running') {
       // P5.10 流式调试：LLM 生成中逐字显示（尾部滚动态预览）
       if (rs.streamText) return `<span class="cv-spin"></span><span class="cv-stream">${esc(rs.streamText)}</span>`;
-      return `<span class="cv-spin"></span><span style="color:#2563eb">${t('执行中…')}</span>`;
+      return `<span class="cv-spin"></span><span style="color:#2452e4">${t('执行中…')}</span>`;
     }
     // P5.13 成本可视化：成功徽标附 tokens 与费用（比 Dify 更直接——直接在节点卡片上显示）
     if (rs.status === 'success') {
@@ -1015,7 +1015,7 @@ export function createCanvas(root, opts = {}) {
       : rs.status === 'error' ? (rs.viaError ? `<span style="color:#d97706">⚡ ${t('失败（已走异常分支，流程继续）')}</span>` : `<span style="color:#dc2626">❌ ${t('失败')}</span>`)
         : rs.status === 'preset' ? `<span>↺ ${t('沿用上次运行结果（重跑跳过）')}</span>`
           : rs.status === 'skipped' ? `<span>⏭️ ${t('跳过（分支未命中）')}</span>`
-            : `<span style="color:#2563eb">⏳ ${t('执行中…')}</span>`;
+            : `<span style="color:#2452e4">⏳ ${t('执行中…')}</span>`;
     prop.innerHTML = `
       <div class="cv-prop-tabs"><button data-tab="config">${t('配置')}</button><button class="on">${t('运行结果')}</button></div>
       <h4><span style="color:${meta.color}">${meta.icon}</span> ${esc(n.data?.title || meta.label)} <small style="color:var(--text-3)">${esc(n.id)}</small></h4>
@@ -1194,7 +1194,7 @@ export function createCanvas(root, opts = {}) {
         `<div class="fd" style="margin-top:14px"><label>💾 ${t('会话变量（跨轮次持久）')}</label>
           <div class="hint">${wf.flow_type === 'chatflow' ? `Chatflow ${t('下按会话持久：每轮从会话加载，assign 用')} <span class="code">session.名称</span> ${t('写入，轮末自动存回（姓名/偏好/累计计数等跨轮记忆）')}` : `${t('当前为 Workflow 单次执行——会话变量仅本轮内生效（临时态）；跨轮持久需切「💬 Chatflow」')}`}</div></div>` +
         (c.session_vars || []).map((v, i) => `
-        <div class="fd" style="border:1px dashed #93c5fd;border-radius:8px;padding:8px;background:rgba(37,99,235,.03)"><label>💾 ${t('会话变量')} ${i + 1}</label>
+        <div class="fd" style="border:1px dashed #93c5fd;border-radius:8px;padding:8px;background:rgba(36,82,228,.03)"><label>💾 ${t('会话变量')} ${i + 1}</label>
           <div style="display:flex;gap:6px">
             <input class="input" data-k="svars.name" data-i="${i}" value="${esc(v.name || '')}" placeholder="${t('变量名（如 user_name）')}">
             <input class="input" data-k="svars.default" data-i="${i}" value="${esc(v.default || '')}" placeholder="${t('默认值（如 游客）')}">
@@ -1691,7 +1691,7 @@ export function createCanvas(root, opts = {}) {
     const preset = { toolId: card.dataset.tool, agentId: card.dataset.agent };
     dragGhost = document.createElement('div');
     dragGhost.textContent = NODE_TYPES[type].label;
-    dragGhost.style.cssText = 'position:fixed;z-index:999;padding:6px 12px;border-radius:8px;background:#2563eb;color:#fff;font-size:12px;pointer-events:none;opacity:.92';
+    dragGhost.style.cssText = 'position:fixed;z-index:999;padding:6px 12px;border-radius:8px;background:#2452e4;color:#fff;font-size:12px;pointer-events:none;opacity:.92';
     document.body.appendChild(dragGhost);
     dropInfo = { type, preset };
     moveGhost(e);
@@ -2229,8 +2229,8 @@ export function createCanvas(root, opts = {}) {
     }
     // P5.6 直接回复：💬 日志条目（Chatflow 流式回传；Workflow 模式同样展示内容）
     if (evt.type === 'reply') {
-      logsHost?.insertAdjacentHTML('beforeend', `<div style="display:flex;gap:8px;padding:4px 0;border-bottom:1px dashed #dbeafe;background:rgba(37,99,235,.04);border-radius:6px">
-        <span style="color:#2563eb">💬</span>
+      logsHost?.insertAdjacentHTML('beforeend', `<div style="display:flex;gap:8px;padding:4px 0;border-bottom:1px dashed #dbeafe;background:rgba(36,82,228,.04);border-radius:6px">
+        <span style="color:#2452e4">💬</span>
         <b style="min-width:110px">${esc(evt.nodeId)} ${esc(evt.title || '')}</b>
         <span style="color:var(--text-2);flex:1;white-space:pre-wrap">${esc(String(evt.text || '').slice(0, 200))}</span></div>`);
       return;
@@ -2254,7 +2254,7 @@ export function createCanvas(root, opts = {}) {
       }
       // 日志行（主图与子流程节点都记）；P5.8 #9 agent 节点带子 run 时加下钻按钮
       const icon = evt.status === 'success' ? '✅' : evt.status === 'error' ? (evt.viaError ? '⚡' : '❌') : evt.status === 'running' ? '⏳' : evt.status === 'preset' ? '↺' : '⏭️';
-      const color = evt.status === 'success' ? '#059669' : evt.status === 'error' ? (evt.viaError ? '#d97706' : '#dc2626') : evt.status === 'running' ? '#2563eb' : '#9ca3af';
+      const color = evt.status === 'success' ? '#059669' : evt.status === 'error' ? (evt.viaError ? '#d97706' : '#dc2626') : evt.status === 'running' ? '#2452e4' : '#9ca3af';
       logsHost?.insertAdjacentHTML('beforeend', `<div style="display:flex;gap:8px;padding:3px 0;border-bottom:1px dashed var(--border,#eef0f3);align-items:center${evt.viaError ? ';background:rgba(217,119,6,.05);border-radius:6px' : ''}">
         <span style="color:${color}">${icon}</span>
         <b style="min-width:110px">${esc(evt.nodeId)} ${esc(evt.title || '')}</b>
@@ -2283,7 +2283,7 @@ export function createCanvas(root, opts = {}) {
         const slowMs = slowEntry ? slowEntry[1].ms : (nodes.filter(n => Number(n.duration) > 0).sort((a, b) => b.duration - a.duration)[0]?.duration || null);
         const msLab = (ms) => ms == null ? '' : (ms >= 1000 ? (ms / 1000).toFixed(1) + 's' : ms + 'ms');
         const inOut = (u.tokensIn || u.tokensOut) ? `（${t('入')} ${u.tokensIn} / ${t('出')} ${u.tokensOut}）` : '';
-        costBar = `<div style="margin-top:12px;background:rgba(37,99,235,.05);border:1px solid #bfdbfe;border-radius:8px;padding:8px 12px;font-size:12px">
+        costBar = `<div style="margin-top:12px;background:rgba(36,82,228,.05);border:1px solid #bfdbfe;border-radius:8px;padding:8px 12px;font-size:12px">
           <b>📊 ${t('本次运行汇总')}</b>
           <div style="margin-top:4px;color:var(--text-2)">⏱ ${t('总耗时')} <b>${evt.durationMs != null ? ((evt.durationMs / 1000).toFixed(1) + 's') : '—'}</b> · 🔢 ${t('总 token')} <b>${u.totalTokens || 0}</b>${inOut} · 💰 ${t('费用')} <b>${fmtCostFront(u.costCny, u.priced)}</b>${u.priced ? '' : ` <span class="hint">${t('（内置估价，非网关实价）')}</span>`}</div>
           ${topCost ? `<div style="margin-top:3px;color:var(--text-2)">💰 ${t('最贵节点')}：<b>${esc(topCost.title || topCost.nodeId || '')}</b> ${fmtCostFront(topCost.costCny, u.priced)}${esc(topCost.model ? ' · ' + topCost.model : '')}</div>` : ''}
@@ -2291,7 +2291,7 @@ export function createCanvas(root, opts = {}) {
         </div>`;
       }
       outHost?.insertAdjacentHTML('beforeend', costBar + `<div style="margin-top:12px"><b>📤 ${t('最终输出')}</b><div style="white-space:pre-wrap;background:var(--surface-2,#f3f4f6);border-radius:8px;padding:10px;margin-top:6px">${esc(evt.output || '')}</div></div>` +
-        (evt.sessionVars && Object.keys(evt.sessionVars).length ? `<div style="margin-top:8px"><b>💾 ${t('会话变量（本轮结束时）')}</b><div style="background:rgba(37,99,235,.05);border:1px dashed #93c5fd;border-radius:8px;padding:8px 10px;margin-top:6px;font-size:11.5px">${Object.entries(evt.sessionVars).map(([k, v]) => `<div><span class="code">{{#start.${esc(k)}#}}</span> = <b>${esc(String(v ?? '').slice(0, 80))}</b></div>`).join('')}<div class="hint" style="margin-top:4px">${t('运行测试为临时态（不持久化）；Chatflow 对话中轮末自动存回会话')}</div></div></div>` : '') +
+        (evt.sessionVars && Object.keys(evt.sessionVars).length ? `<div style="margin-top:8px"><b>💾 ${t('会话变量（本轮结束时）')}</b><div style="background:rgba(36,82,228,.05);border:1px dashed #93c5fd;border-radius:8px;padding:8px 10px;margin-top:6px;font-size:11.5px">${Object.entries(evt.sessionVars).map(([k, v]) => `<div><span class="code">{{#start.${esc(k)}#}}</span> = <b>${esc(String(v ?? '').slice(0, 80))}</b></div>`).join('')}<div class="hint" style="margin-top:4px">${t('运行测试为临时态（不持久化）；Chatflow 对话中轮末自动存回会话')}</div></div></div>` : '') +
         `<div class="hint" style="margin-top:8px">💡 ${t('点击画布任意节点 → 右侧「运行结果」tab 查看完整入参/出参，可「从此节点重跑」')}</div>`);
     }
     if (evt.type === 'error') {
@@ -2374,7 +2374,7 @@ export function createCanvas(root, opts = {}) {
                 <div class="hint" style="margin-bottom:6px">📥 ${t('入参')}：<span class="code">${esc((d.inputs || '').slice(0, 120))}</span></div>
                 <div class="hint" style="margin-bottom:8px">📤 ${t('最终输出')}：<span class="code">${esc((d.outputs || '').slice(0, 160))}</span></div>
                 <b style="font-size:12px">${t('节点 Trace')}</b>
-                ${(d.childRuns || []).length ? `<div style="margin:6px 0;padding:6px 10px;border:1px dashed #93c5fd;border-radius:8px;background:rgba(37,99,235,.04)"><b style="font-size:11.5px">🔍 ${t('子智能体运行')}（${d.childRuns.length}）</b>${d.childRuns.map(c => `
+                ${(d.childRuns || []).length ? `<div style="margin:6px 0;padding:6px 10px;border:1px dashed #93c5fd;border-radius:8px;background:rgba(36,82,228,.04)"><b style="font-size:11.5px">🔍 ${t('子智能体运行')}（${d.childRuns.length}）</b>${d.childRuns.map(c => `
                   <div style="display:flex;gap:8px;align-items:center;font-size:11.5px;padding:3px 0">
                     <span style="color:${c.status === 'success' ? '#059669' : '#dc2626'}">${c.status === 'success' ? '✅' : '❌'}</span>
                     <b>#${c.id}</b><span style="color:var(--text-2)">${esc(c.agent_name || ('#' + c.agent_id))}</span>
@@ -2630,7 +2630,7 @@ export function createCanvas(root, opts = {}) {
   function createGroupFromSel() {
     const ids = [...selSet];
     if (!ids.length) return;
-    const COLORS = ['#2563eb', '#059669', '#d97706', '#c026d3', '#0d9488', '#dc2626'];
+    const COLORS = ['#2452e4', '#059669', '#d97706', '#c026d3', '#0d9488', '#dc2626'];
     const m = modal({
       title: '🏷 ' + t('创建分组'),
       body: `<div class="fd" style="margin:0"><label>${t('分组名称（如 数据获取阶段）')}</label>
@@ -2641,7 +2641,7 @@ export function createCanvas(root, opts = {}) {
       onMount(mask, close) {
         mask.querySelector('#cvGrpGo').onclick = () => {
           const name = mask.querySelector('#cvGrpName').value.trim() || t('未命名分组');
-          const color = mask.querySelector('input[name="cvGrpColor"]:checked')?.value || '#2563eb';
+          const color = mask.querySelector('input[name="cvGrpColor"]:checked')?.value || '#2452e4';
           // 移出旧组（空组自动解散）
           for (const g of wf.groups || []) g.nodeIds = (g.nodeIds || []).filter(x => !ids.includes(x));
           wf.groups = (wf.groups || []).filter(g => g.nodeIds.length);
@@ -2654,7 +2654,7 @@ export function createCanvas(root, opts = {}) {
     });
   }
   function groupMenu(g) {
-    const COLORS = ['#2563eb', '#059669', '#d97706', '#c026d3', '#0d9488', '#dc2626'];
+    const COLORS = ['#2452e4', '#059669', '#d97706', '#c026d3', '#0d9488', '#dc2626'];
     const m = modal({
       title: '🏷 ' + t('分组管理：') + esc(g.name),
       body: `<div class="fd" style="margin:0"><label>${t('重命名')}</label><input class="input" id="cvGrpRen" value="${esc(g.name)}"></div>

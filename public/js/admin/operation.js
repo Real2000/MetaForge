@@ -15,9 +15,9 @@ export async function render(el) {
       <div class="stat-card"><div class="label">${t('空间总量')}</div><div class="num" style="color:#059669">${d.cards.spaceTotal}</div>
         <div class="sub">${t('企业')} ${d.cards.spaceByType.enterprise} · ${t('部门')} ${d.cards.spaceByType.dept} · ${t('个人')} ${d.cards.spaceByType.personal}</div>
         <div class="accent" style="background:#059669"></div></div>
-      <div class="stat-card"><div class="label">${t('智能体总量')}</div><div class="num" style="color:#2563eb">${d.cards.agentTotal}</div>
+      <div class="stat-card"><div class="label">${t('智能体总量')}</div><div class="num" style="color:#2452e4">${d.cards.agentTotal}</div>
         <div class="sub">${t('企业')} ${d.cards.agentsBySpace.enterprise} · ${t('部门')} ${d.cards.agentsBySpace.dept} · ${t('个人')} ${d.cards.agentsBySpace.personal}</div>
-        <div class="accent" style="background:#2563eb"></div></div>
+        <div class="accent" style="background:#2452e4"></div></div>
       <div class="stat-card"><div class="label">${t('平台用户')}</div><div class="num" style="color:#7c3aed">${d.cards.users}</div>
         <div class="sub">${t('管理员')} ${users.filter(u => u.role === 'admin').length} ${t('人')}</div>
         <div class="accent" style="background:#7c3aed"></div></div>

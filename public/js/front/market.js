@@ -54,7 +54,7 @@ export async function render(el) {
     .mk-name{font-weight:600;font-size:14px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
     .mk-sub{font-size:11px;color:var(--text-3,#9ca3af);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .mk-chip{padding:5px 14px;border-radius:999px;border:1px solid #e5e7eb;background:var(--card,#fff);font-size:12px;cursor:pointer;color:var(--text-2,#4b5563)}
-    .mk-chip.on{background:#2563eb;border-color:#2563eb;color:#fff}
+    .mk-chip.on{background:#2452e4;border-color:#2452e4;color:#fff}
     .mk-params{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
     .mk-params .tag{font-size:10px}
     /* P3-2 融合：技能 CRUD（自 front/skills.js 迁移） */
@@ -302,7 +302,7 @@ export async function render(el) {
                 ${d.durationMs != null ? `<span class="tag gray">${d.durationMs}ms</span>` : ''}
                 <span class="tag ${RISK_TAG[d.risk] || 'gray'}">${t('风险')} ${esc(d.risk || '-')}</span></div>
               <div style="font-size:12px;color:var(--text-3);margin-bottom:4px">stdout：</div>
-              <pre style="background:#0f172a;color:#e2e8f0;border-radius:10px;padding:10px;max-height:220px;overflow:auto;font-size:12px;white-space:pre-wrap">${esc(d.stdout || '') || t('（空）')}</pre>
+              <pre style="background:#0d1330;color:#dde5f9;border:1px solid #1e2a5e;border-radius:10px;padding:10px;max-height:220px;overflow:auto;font-size:12px;white-space:pre-wrap">${esc(d.stdout || '') || t('（空）')}</pre>
               ${d.stderr ? `<div style="font-size:12px;color:#dc2626;margin:6px 0 4px">stderr：</div><pre style="background:#fef2f2;color:#991b1b;border-radius:10px;padding:10px;max-height:160px;overflow:auto;font-size:12px;white-space:pre-wrap">${esc(d.stderr)}</pre>` : ''}`;
             toast(ok ? t('执行成功') : t('执行结束（见输出）'), ok ? 'ok' : 'err');
           } catch (e) {
@@ -421,7 +421,7 @@ export async function render(el) {
       if (x._t === 'builtin_tool') {
         const r = RISK_META[x.risk] || RISK_META.auto;
         return `<div class="agent-card" data-plugin-id="tool_${esc(x.name)}">
-          <div class="a-ava" style="background:linear-gradient(135deg,#0891b2,#2563eb)">${TOOL_ICON[x.name] || '🔧'}</div>
+          <div class="a-ava" style="background:linear-gradient(135deg,#0891b2,#2452e4)">${TOOL_ICON[x.name] || '🔧'}</div>
           <div class="a-info">
             <div class="mk-name">${esc(x.name)} <span class="tag ${r.cls}">${t(r.label)}</span>${x.keyed ? `<span class="tag ${x.key_configured ? 'green' : 'orange'}" title="${esc(x.key_provider)}">${x.key_configured ? '🔑 ' + t('已配 Key') : '🔑 ' + t('可配 Key')}</span>` : ''}</div>
             <div class="a-desc">${esc(x.description || '内置工具')}</div>
@@ -440,7 +440,7 @@ export async function render(el) {
 return `<div class="agent-card" data-plugin-id="plat_${x.platform_type}_${x.app_id}">
 
           ${starHTML('wf_template', x.id, inFav('wf_template', x.id))}
-          <div class="a-ava" style="background:linear-gradient(135deg,#2563eb,#7c3aed)">${esc(x.icon || '🎨')}</div>
+          <div class="a-ava" style="background:linear-gradient(135deg,#2452e4,#7c3aed)">${esc(x.icon || '🎨')}</div>
           <div class="a-info">
             <div class="mk-name">${esc(x.name)} <span class="tag gray">${esc(x.category || '通用')}</span>${x.builtin ? `<span class="tag blue">${t('官方')}</span>` : ''}</div>
             <div class="a-desc">${esc(x.description || '预配置工作流模板')}</div>
@@ -485,7 +485,7 @@ return `<div class="agent-card" data-plugin-id="plat_${x.platform_type}_${x.app_
       // 异构应用（不可收藏/克隆——外部资产无本地主键，展示 + 引导到接入管理）
       const pm = PLAT_META[x.platform_type] || { cls: 'gray', label: x.platform_type };
       return `<div class="agent-card">
-        <div class="a-ava" style="background:linear-gradient(135deg,${x.platform_type === 'dify' ? '#2563eb,#60a5fa' : '#7c3aed,#a78bfa'})">${x.platform_type === 'dify' ? '🔷' : '🟣'}</div>
+        <div class="a-ava" style="background:linear-gradient(135deg,${x.platform_type === 'dify' ? '#2452e4,#60a5fa' : '#7c3aed,#a78bfa'})">${x.platform_type === 'dify' ? '🔷' : '🟣'}</div>
         <div class="a-info">
           <div class="mk-name">${esc(x.app_name || x.app_id)} <span class="tag ${pm.cls}">${esc(pm.label)}</span></div>
           <div class="mk-sub">${esc(x.mode || '')}${x.platform_name ? ' · ' + esc(x.platform_name) : ''}</div>

@@ -9,7 +9,7 @@ export async function render(el) {
   el.innerHTML = `
     <div class="page-head"><h2>${t('安全合规')}</h2><div class="desc">${t('敏感词库管理与双向拦截策略：输入命中即拦截提问，输出命中自动脱敏；支持分类、批量导入与拦截统计。')}</div></div>
     <div class="grid-stats" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
-      <div class="stat-card"><div class="label">${t('敏感词总量')}</div><div class="num" id="s_total">-</div><div class="accent" style="background:#2563eb"></div></div>
+      <div class="stat-card"><div class="label">${t('敏感词总量')}</div><div class="num" id="s_total">-</div><div class="accent" style="background:#2452e4"></div></div>
       <div class="stat-card"><div class="label">${t('输入拦截开启')}</div><div class="num" style="color:#d97706" id="s_in">-</div><div class="accent" style="background:#d97706"></div></div>
       <div class="stat-card"><div class="label">${t('输出拦截开启')}</div><div class="num" style="color:#db2777" id="s_out">-</div><div class="accent" style="background:#db2777"></div></div>
       <div class="stat-card"><div class="label">${t('累计拦截次数')}</div><div class="num" style="color:#dc2626" id="s_hits">-</div><div class="accent" style="background:#dc2626"></div></div>

@@ -36,7 +36,7 @@ export async function render(el) {
         pane.innerHTML = `
           <div class="grid-stats">
             ${[
-          { l: t('CPU 使用率'), v: (d.samples.at(-1)?.cpu ?? 0) + '%', c: '#2563eb', p: d.samples.at(-1)?.cpu ?? 0 },
+          { l: t('CPU 使用率'), v: (d.samples.at(-1)?.cpu ?? 0) + '%', c: '#2452e4', p: d.samples.at(-1)?.cpu ?? 0 },
           { l: t('内存使用率'), v: memPct + '%', c: '#7c3aed', p: memPct, sub: `${fmtBytes(d.mem.total - d.mem.free)} / ${fmtBytes(d.mem.total)}` },
           { l: t('磁盘使用率'), v: diskPct + '%', c: diskPct > 80 ? '#dc2626' : '#059669', p: diskPct, sub: d.disk ? `${fmtBytes(d.disk.used)} / ${fmtBytes(d.disk.total)}` : '-' },
           { l: t('运行时长'), v: fmtUptime(d.uptime), c: '#d97706', sub: t('进程已运行 {n}').replace('{n}', fmtUptime(d.processUptime)) },
@@ -63,7 +63,7 @@ export async function render(el) {
             </div>
           </div>`;
         const labels = d.samples.map(s => new Date(s.t).toLocaleTimeString('zh-CN', { hour12: false }).slice(3));
-        lineChart(pane.querySelector('#cpuChart'), labels, d.samples.map(s => s.cpu), '#2563eb');
+        lineChart(pane.querySelector('#cpuChart'), labels, d.samples.map(s => s.cpu), '#2452e4');
         lineChart(pane.querySelector('#memChart'), labels, d.samples.map(s => s.mem), '#7c3aed');
         pane.querySelector('#refBtn').onclick = draw;
       } catch (e) {

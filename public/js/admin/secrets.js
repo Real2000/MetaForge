@@ -18,7 +18,7 @@ export async function render(el) {
     .sec-card{background:var(--card,#fff);border:1px solid var(--border,#e5e7eb);border-radius:12px;padding:16px 18px;margin-bottom:14px}
     .sec-row{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px dashed var(--border,#eef0f3)}
     .sec-row:last-child{border-bottom:none}
-    .sec-row b{font-family:ui-monospace,monospace;font-size:13px;color:var(--brand,#2563eb)}
+    .sec-row b{font-family:ui-monospace,monospace;font-size:13px;color:var(--brand,#2452e4)}
     .sec-row .meta{font-size:11.5px;color:var(--text-3,#9ca3af);flex:1}
     .sec-hint{font-size:12px;color:var(--text-3,#9ca3af);line-height:1.8;margin:10px 0}
     .sec-hint code{background:var(--surface-2,#f3f4f6);border-radius:4px;padding:1px 5px;font-size:11px}

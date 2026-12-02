@@ -35,7 +35,7 @@ function showOnboarding() {
           <style>
             .ob-dot{display:flex;gap:6px;justify-content:center;margin-bottom:18px}
             .ob-dot i{width:8px;height:8px;border-radius:50%;background:#e5e7eb}
-            .ob-dot i.on{background:#2563eb;width:20px;border-radius:999px}
+            .ob-dot i.on{background:#2452e4;width:20px;border-radius:999px}
           </style>
           <div class="ob-dot">${STEPS.map((_, i) => `<i class="${i === cur ? 'on' : ''}"></i>`).join('')}</div>
           <div style="text-align:center">

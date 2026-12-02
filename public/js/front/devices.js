@@ -54,9 +54,9 @@ export async function render(box) {
       const j = await api('/localbridge/paircode', { method: 'POST' });
       const { code, expires_in } = j.data;
       box.querySelector('#pairArea').innerHTML = `
-        <div style="text-align:center;padding:16px;border:2px dashed var(--brand,#2563eb);border-radius:12px">
+        <div style="text-align:center;padding:16px;border:2px dashed var(--brand,#2452e4);border-radius:12px">
           <div style="font-size:13px;color:var(--text-3)">${t('在客户端安装后的配对窗口输入')}</div>
-          <div style="font-size:44px;font-weight:700;letter-spacing:14px;color:var(--brand,#2563eb);margin:10px 0;font-family:ui-monospace,monospace">${esc(String(code))}</div>
+          <div style="font-size:44px;font-weight:700;letter-spacing:14px;color:var(--brand,#2452e4);margin:10px 0;font-family:ui-monospace,monospace">${esc(String(code))}</div>
           <div style="font-size:12px;color:var(--text-3)">${t('{n}s 内有效').replace('{n}', expires_in)} · <a href="javascript:;" id="regen">${t('重新生成')}</a></div>
         </div>`;
       const tick = setInterval(() => {

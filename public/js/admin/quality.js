@@ -344,7 +344,7 @@ export async function render(el) {
 
   // 复用反馈页的 chip 样式（fb-chip 类在 feedback 页 scoped style，这里补一份；四视图切换与反馈过滤共用）
   const st = document.createElement('style');
-  st.textContent = '.fb-chip{padding:5px 14px;border-radius:999px;border:1px solid #e5e7eb;background:#fff;font-size:12px;cursor:pointer;color:#4b5563}.fb-chip:hover{border-color:#93c5fd;color:#2563eb}.fb-chip.on{background:#2563eb;border-color:#2563eb;color:#fff}';
+  st.textContent = '.fb-chip{padding:5px 14px;border-radius:999px;border:1px solid #e5e7eb;background:#fff;font-size:12px;cursor:pointer;color:#4b5563}.fb-chip:hover{border-color:#93c5fd;color:#2452e4}.fb-chip.on{background:#2452e4;border-color:#2452e4;color:#fff}';
   el.prepend(st);
 
   await load();

@@ -20,7 +20,7 @@ export async function render(el) {
     .is-adv.info{background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af}
     .is-tpl{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
     .is-tpl .tpl{border:1px solid #eef0f4;border-radius:10px;padding:14px;cursor:pointer;transition:.15s;background:#fff}
-    .is-tpl .tpl:hover{border-color:#93c5fd;box-shadow:0 6px 18px rgba(37,99,235,.08)}
+    .is-tpl .tpl:hover{border-color:#93c5fd;box-shadow:0 6px 18px rgba(36,82,228,.08)}
   </style>
   <div class="page-head">
     <h2>${t('使用分析')}</h2>
@@ -46,7 +46,7 @@ export async function render(el) {
     </div>
   </div>`;
 
-  const AVA = [['#2563eb', '#7c3aed'], ['#059669', '#0d9488'], ['#d97706', '#dc2626'], ['#db2777', '#7c3aed'], ['#0891b2', '#2563eb']];
+  const AVA = [['#2452e4', '#7c3aed'], ['#059669', '#0d9488'], ['#d97706', '#dc2626'], ['#db2777', '#7c3aed'], ['#0891b2', '#2452e4']];
 
   function fmt(n) { return (n || 0).toLocaleString('zh-CN'); }
 

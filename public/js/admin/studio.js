@@ -120,7 +120,7 @@ export async function render(el, params) {
     .st-group>p{margin:0;padding:8px 16px 4px;font-size:11px;color:var(--text-3,#9ca3af);letter-spacing:1px}
     .st-item{display:flex;align-items:center;justify-content:space-between;padding:9px 16px;font-size:13px;cursor:pointer;color:var(--text,#374151)}
     .st-item:hover{background:var(--surface-2,#f3f4f6)}
-    .st-item.active{background:var(--surface-3,#eff6ff);color:var(--brand,#2563eb);font-weight:600}
+    .st-item.active{background:var(--surface-3,#eff6ff);color:var(--brand,#2452e4);font-weight:600}
     .st-item .sub{font-size:11px;color:var(--text-3,#9ca3af)}
     .st-mid{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--bg,#fbfbfd)}
     .st-mid-head{padding:10px 20px;border-bottom:1px solid var(--border,#e5e7eb);background:var(--card,#fff);display:flex;align-items:center;gap:10px;flex-shrink:0}
@@ -154,9 +154,9 @@ export async function render(el, params) {
     }
     .seg{display:inline-flex;border:1px solid var(--border,#d1d5db);border-radius:8px;overflow:hidden}
     .seg button{padding:5px 14px;font-size:12px;border:none;background:var(--card,#fff);cursor:pointer;color:var(--text-2,#6b7280)}
-    .seg button.on{background:var(--brand,#2563eb);color:#fff}
+    .seg button.on{background:var(--brand,#2452e4);color:#fff}
     .sw{position:relative;width:36px;height:20px;background:var(--border,#d1d5db);border-radius:10px;cursor:pointer;transition:.2s;flex-shrink:0}
-    .sw.on{background:var(--brand,#2563eb)}
+    .sw.on{background:var(--brand,#2452e4)}
     .sw::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;background:#fff;border-radius:50%;transition:.2s}
     .sw.on::after{left:18px}
     .st-field{margin-bottom:16px}
@@ -167,13 +167,13 @@ export async function render(el, params) {
     .icon-grid{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
     .icon-grid span{font-size:18px;text-align:center;padding:6px 0;border-radius:6px;cursor:pointer}
     .icon-grid span:hover{background:var(--surface-3,#eff6ff)}
-    .icon-grid span.on{background:var(--brand,#2563eb)}
+    .icon-grid span.on{background:var(--brand,#2452e4)}
     .mem-row{display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--surface-2,#f9fafb);border:1px solid var(--border,#e5e7eb);border-radius:8px;margin-bottom:6px;font-size:12px}
     .mem-row .del{cursor:pointer;color:var(--danger,#ef4444);margin-left:auto}
     /* P3 协作与可见性 */
     .chip-pick{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
     .chip-pick .chip{padding:4px 10px;border:1px solid var(--border,#d1d5db);border-radius:999px;font-size:12px;cursor:pointer;color:var(--text-2,#6b7280);background:var(--card,#fff)}
-    .chip-pick .chip.on{background:var(--brand,#2563eb);border-color:var(--brand,#2563eb);color:#fff}
+    .chip-pick .chip.on{background:var(--brand,#2452e4);border-color:var(--brand,#2452e4);color:#fff}
     .collab-row{display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--border,#e5e7eb);border-radius:8px;margin-bottom:6px;font-size:12px;background:var(--card,#fff)}
     /* P0-3 收尾 2026-10-30：可见部门树多选组件（沿用现有 CSS 变量；变量未定义时内联兑底） */
     .dtree{border:1px solid var(--border,#e5e7eb);border-radius:8px;background:var(--card,#fff);max-height:260px;overflow-y:auto;padding:4px 0;margin-top:6px;font-size:12px}
@@ -1387,7 +1387,7 @@ export async function render(el, params) {
               `<div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button class="btn sm" id="stCmpMode">⇆ ${t('两版对比')}</button></div>` +
               rows.map((r, i) => `
               <div data-cmprow="${r.version}" style="display:flex;gap:10px;align-items:center;padding:9px 12px;border:1px solid var(--border,#eef0f3);border-radius:8px;margin-bottom:6px;transition:outline .1s">
-                <b style="min-width:46px;color:#2563eb">v${r.version}</b>
+                <b style="min-width:46px;color:#2452e4">v${r.version}</b>
                 <span style="color:var(--text-2);font-size:12px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(r.note || '')}">${esc(r.note || t('（无发布说明）'))}</span>
                 <span style="font-size:11px;color:var(--text-3)">${r.nodes} ${t('节点')}</span>
                 <span style="font-size:11px;color:var(--text-3)">${esc(r.published_by || '')} · ${esc((r.created_at || '').slice(5, 16))}</span>
@@ -1436,7 +1436,7 @@ export async function render(el, params) {
                 const v = String(rEl.dataset.cmprow);
                 if (cmpPick === null) {
                   cmpPick = v; pickEl = rEl;
-                  rEl.style.outline = '2px solid #2563eb';
+                  rEl.style.outline = '2px solid #2452e4';
                   toast(t('已选 v{v}，再点一个版本').replace('{v}', v));
                 } else if (cmpPick === v) { // 再点同一版 = 取消选择
                   cmpPick = null; pickEl = null; rEl.style.outline = '';
@@ -1561,7 +1561,7 @@ export async function render(el, params) {
     modal({
       title: `🚀 ${t('发布智能体')}`,
       body: `
-        ${isCanvas ? `<div style="padding:8px 12px;border:1px dashed #93c5fd;border-radius:8px;background:rgba(37,99,235,.04);margin-bottom:10px;font-size:12px;color:var(--text-2)">💾 ${t('发布将存画布快照')} <b>v${pubInfo.version + 1}</b>${pubInfo.draftDirty ? `（${t('当前草稿有未发布改动，本次一并生效')}）` : ''}——${t('运行时走快照，后续编辑草稿不影响线上，改坏可从「🕘 版本」一键回滚')}</div>` : ''}
+        ${isCanvas ? `<div style="padding:8px 12px;border:1px dashed #93c5fd;border-radius:8px;background:rgba(36,82,228,.04);margin-bottom:10px;font-size:12px;color:var(--text-2)">💾 ${t('发布将存画布快照')} <b>v${pubInfo.version + 1}</b>${pubInfo.draftDirty ? `（${t('当前草稿有未发布改动，本次一并生效')}）` : ''}——${t('运行时走快照，后续编辑草稿不影响线上，改坏可从「🕘 版本」一键回滚')}</div>` : ''}
         <div class="st-field"><label>${t('发布记录（本次更新说明，≤200 字）')}</label>
           <textarea class="st-ta" id="pbRecord" rows="3" placeholder="${t('如：新增知识库检索增强，优化回复结构')}">${esc(S.publish_record || '')}</textarea>
         </div>

@@ -52,7 +52,7 @@ export async function render(el) {
         <td><b>${esc(r.nickname || r.username)}</b><br><span style="font-size:11px;color:var(--text-3)">${esc(r.username)}${r.status === 0 ? t('（停用）') : ''}</span></td>
         <td style="color:var(--text-3)">${esc(r.dept || '-')}</td>
         <td><b>${fmt(r.quota_used)}</b> / ${r.unlimited ? `<span style="color:#059669">${t('不限')}</span>` : fmt(r.quota_total)}</td>
-        <td>${r.unlimited ? `<span class="tag green">${t('不限')}</span>` : `<div style="background:#f1f3f7;border-radius:6px;height:8px;width:80px;overflow:hidden"><div style="width:${r.percent}%;height:100%;background:${r.percent >= 100 ? '#ef4444' : r.percent >= 80 ? '#f59e0b' : '#2563eb'}"></div></div><span style="font-size:11px;color:var(--text-3)">${r.percent}%</span>`}</td>
+        <td>${r.unlimited ? `<span class="tag green">${t('不限')}</span>` : `<div style="background:#f1f3f7;border-radius:6px;height:8px;width:80px;overflow:hidden"><div style="width:${r.percent}%;height:100%;background:${r.percent >= 100 ? '#ef4444' : r.percent >= 80 ? '#f59e0b' : '#2452e4'}"></div></div><span style="font-size:11px;color:var(--text-3)">${r.percent}%</span>`}</td>
         <td><button class="btn link" data-set="${esc(r.username)}">${t('设置配额')}</button></td>
       </tr>`).join('');
 

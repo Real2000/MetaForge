@@ -6,8 +6,8 @@ import { esc, toast, modal, confirmBox } from '../ui.js';
 import { t } from '../i18n.js';
 
 const AVA = [
-  ['#2563eb', '#7c3aed'], ['#059669', '#0d9488'], ['#d97706', '#dc2626'], ['#db2777', '#7c3aed'],
-  ['#0891b2', '#2563eb'], ['#65a30d', '#059669'], ['#ea580c', '#d97706'], ['#4f46e5', '#db2777'],
+  ['#2452e4', '#7c3aed'], ['#059669', '#0d9488'], ['#d97706', '#dc2626'], ['#db2777', '#7c3aed'],
+  ['#0891b2', '#2452e4'], ['#65a30d', '#059669'], ['#ea580c', '#d97706'], ['#4f46e5', '#db2777'],
 ];
 const TYPE_TAG = { enterprise: `<span class="tag blue">${t('企业')}</span>`, digital: `<span class="tag green">${t('数字员工')}</span>`, dept: `<span class="tag purple">${t('部门助理')}</span>`, other: `<span class="tag gray">${t('其他')}</span>` };
 
@@ -20,11 +20,11 @@ export async function render(el) {
     .sq-head{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
     .sq-chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
     .sq-chip{padding:5px 14px;border-radius:999px;border:1px solid #e5e7eb;background:#fff;font-size:12px;cursor:pointer;color:#4b5563}
-    .sq-chip:hover{border-color:#93c5fd;color:#2563eb}
-    .sq-chip.on{background:#2563eb;border-color:#2563eb;color:#fff}
+    .sq-chip:hover{border-color:#93c5fd;color:#2452e4}
+    .sq-chip.on{background:#2452e4;border-color:#2452e4;color:#fff}
     .sq-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;margin-top:14px}
     .sq-card{background:#fff;border:1px solid #eef0f4;border-radius:12px;padding:16px;cursor:pointer;transition:.15s;position:relative;display:flex;flex-direction:column}
-    .sq-card:hover{box-shadow:0 8px 24px rgba(37,99,235,.09);transform:translateY(-2px);border-color:#dbeafe}
+    .sq-card:hover{box-shadow:0 8px 24px rgba(36,82,228,.09);transform:translateY(-2px);border-color:#dbeafe}
     .sq-ava{width:46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;color:#fff;flex-shrink:0}
     .sq-titrow{display:flex;gap:12px;align-items:center}
     .sq-name{font-size:15px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -38,9 +38,9 @@ export async function render(el) {
     .wf-sec h3{margin:0;font-size:16px;color:var(--text)}
     .wf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px;margin-top:12px}
     .wf-card{background:#fff;border:1px solid #eef0f4;border-radius:12px;padding:16px;display:flex;flex-direction:column;transition:.15s;position:relative}
-    .wf-card:hover{box-shadow:0 8px 24px rgba(37,99,235,.09);transform:translateY(-2px);border-color:#dbeafe}
+    .wf-card:hover{box-shadow:0 8px 24px rgba(36,82,228,.09);transform:translateY(-2px);border-color:#dbeafe}
     .wf-scene{font-size:11.5px;color:var(--text-3);line-height:1.65;margin-top:8px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-    .wf-builtin{position:absolute;top:10px;right:12px;font-size:10px;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;padding:2px 8px;border-radius:999px}
+    .wf-builtin{position:absolute;top:10px;right:12px;font-size:10px;background:linear-gradient(135deg,#2452e4,#7c3aed);color:#fff;padding:2px 8px;border-radius:999px}
   </style>
   <div class="page-head">
     <h2>${t('智能体广场')}</h2>
@@ -230,7 +230,7 @@ export async function render(el) {
       <div class="wf-card">
         ${tpl.builtin ? `<span class="wf-builtin">${t('官方模板')}</span>` : ''}
         <div class="sq-titrow">
-          <div class="sq-ava" style="background:linear-gradient(135deg,#2563eb,#7c3aed)">${esc(tpl.icon || '🎨')}</div>
+          <div class="sq-ava" style="background:linear-gradient(135deg,#2452e4,#7c3aed)">${esc(tpl.icon || '🎨')}</div>
           <div style="min-width:0">
             <div class="sq-name">${esc(tpl.name)}</div>
             <div style="font-size:11px;color:#9ca3af;margin-top:2px">${esc(tpl.category || t('通用'))} · ${tpl.nodes_count || 0} ${t('节点')} · ${t('用过')} ${tpl.use_count || 0} ${t('次')}</div>
@@ -268,7 +268,7 @@ export async function render(el) {
         body: `<div style="font-size:12.5px;line-height:1.7">
           <div style="color:var(--text-2)">${esc(tpl.description || '')}</div>
           <div style="margin-top:10px;padding:10px 12px;background:#fffbeb;border-radius:8px;font-size:12px;color:#92400e">💡 <b>${t('使用说明：')}</b>${esc(tpl.scene || t('复制后按需调整节点参数'))}</div>
-          <div style="margin-top:12px;padding:8px 12px;font-size:11.5px;color:#2563eb;background:#eff6ff;border-radius:8px;line-height:1.9;font-family:ui-monospace,monospace">${nodes.map(n => `${NODE_ICON[n.type] || '⚪'} ${esc((n.data && n.data.title) || n.type)}`).join('　→　')}</div>
+          <div style="margin-top:12px;padding:8px 12px;font-size:11.5px;color:#2452e4;background:#eff6ff;border-radius:8px;line-height:1.9;font-family:ui-monospace,monospace">${nodes.map(n => `${NODE_ICON[n.type] || '⚪'} ${esc((n.data && n.data.title) || n.type)}`).join('　→　')}</div>
           <div style="margin-top:8px;font-size:11px;color:var(--text-3)">${nodes.length} ${t('个节点')} · ${(wf.edges || []).length} ${t('条连线')}${(wf.notes || []).length ? ' · ' + wf.notes.length + ` ${t('张便签')}` : ''}${wf.flow_type === 'chatflow' ? ' · Chatflow' : ''}</div>
         </div>`,
         foot: `<button class="btn" data-close>${t('关闭')}</button><button class="btn primary" data-use>${t('⧉ 从此模板创建')}</button>`,

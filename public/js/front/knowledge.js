@@ -97,7 +97,7 @@ export async function render(el) {
         </div>
         <div class="agent-grid">${kbs.map(k => `
           <div class="agent-card" data-id="${k.id}">
-            <div class="a-ava" style="background:linear-gradient(135deg,#0891b2,#2563eb)">📚</div>
+            <div class="a-ava" style="background:linear-gradient(135deg,#0891b2,#2452e4)">📚</div>
             <div class="a-info">
               <div class="a-name">${esc(k.name)} ${k.enabled ? `<span class="tag green">${t('启用')}</span>` : `<span class="tag gray">${t('停用')}</span>`}</div>
               <div class="a-desc">${esc(k.description || t('暂无描述'))}</div>

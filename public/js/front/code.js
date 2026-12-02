@@ -162,7 +162,7 @@ async function doSearch() {
           <button class="btn sm" data-file="${esc(x.file_path)}">${t('查看文件')}</button>
           <button class="btn sm" data-propose="${esc(x.file_path)}">✎ ${t('提议补丁')}</button>
         </div>
-        <pre style="margin:8px 0 0;background:#0f172a;color:#e2e8f0;border-radius:8px;padding:10px;overflow:auto;font-size:12px;max-height:180px;white-space:pre-wrap">${highlight(x.content, x.hit_terms)}</pre>
+        <pre style="margin:8px 0 0;background:#0d1330;color:#dde5f9;border:1px solid #1e2a5e;border-radius:8px;padding:10px;overflow:auto;font-size:12px;max-height:180px;white-space:pre-wrap">${highlight(x.content, x.hit_terms)}</pre>
       </div>`).join('');
   } catch (e) { out.innerHTML = `<div style="color:var(--red)">${esc(e.message)}</div>`; }
 }
@@ -182,7 +182,7 @@ async function openFile(path) {
     modal({
       title: `${r.data.path} · ${r.data.lang}`,
       wide: true,
-      body: `<pre style="background:#0f172a;color:#e2e8f0;border-radius:10px;padding:14px;overflow:auto;font-size:12px;max-height:60vh;white-space:pre">${esc(r.data.content)}</pre>`,
+      body: `<pre style="background:#0d1330;color:#dde5f9;border:1px solid #1e2a5e;border-radius:10px;padding:14px;overflow:auto;font-size:12px;max-height:60vh;white-space:pre">${esc(r.data.content)}</pre>`,
       foot: `<button class="btn" data-close>${t('关闭')}</button><button class="btn primary" data-prop>✎ ${t('提议补丁')}</button>`,
       onMount(mask, close) {
         mask.querySelector('[data-close]').onclick = close;
@@ -217,7 +217,7 @@ function proposeFile(path) {
           const d = r.data;
           mask.querySelector('#pfDiff').innerHTML = `
             <div style="font-size:12px;color:var(--text-3);margin-bottom:4px">${t('差异预览')}（+${d.additions} -${d.deletions}，补丁 #${d.patch_id} 已保存待确认）</div>
-            <pre style="background:#0f172a;color:#e2e8f0;border-radius:8px;padding:10px;overflow:auto;font-size:12px;max-height:240px;white-space:pre-wrap">${esc(d.diff)}</pre>
+            <pre style="background:#0d1330;color:#dde5f9;border:1px solid #1e2a5e;border-radius:8px;padding:10px;overflow:auto;font-size:12px;max-height:240px;white-space:pre-wrap">${esc(d.diff)}</pre>
             <button class="btn primary" style="margin-top:10px" data-apply="${d.patch_id}">✓ ${t('确认应用（写前自动备份）')}</button>`;
           const ap = mask.querySelector(`[data-apply="${d.patch_id}"]`);
           if (ap) ap.onclick = async () => { await applyPatch(d.patch_id); close(); };

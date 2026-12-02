@@ -20,8 +20,8 @@ export async function render(el) {
   <style>
     .fb-filter{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
     .fb-chip{padding:5px 14px;border-radius:999px;border:1px solid #e5e7eb;background:#fff;font-size:12px;cursor:pointer;color:#4b5563}
-    .fb-chip:hover{border-color:#93c5fd;color:#2563eb}
-    .fb-chip.on{background:#2563eb;border-color:#2563eb;color:#fff}
+    .fb-chip:hover{border-color:#93c5fd;color:#2452e4}
+    .fb-chip.on{background:#2452e4;border-color:#2452e4;color:#fff}
     .fb-content{max-width:420px;font-size:12.5px;line-height:1.7;color:var(--text)}
     .fb-reply{margin-top:6px;padding:8px 10px;background:#f0fdf4;border-radius:8px;color:#166534;font-size:12px}
   </style>
@@ -100,7 +100,7 @@ export async function render(el) {
         <td><b>${esc(f.nickname || f.username)}</b><div style="font-size:11px;color:var(--text-3)">${esc(f.username)}</div></td>
         <td><span class="tag ${tm.cls}">${tm.ic} ${tm.label()}</span></td>
         <td>
-          <div class="fb-content">${esc(f.content.length > 120 ? f.content.slice(0, 120) + '…' : f.content)}${f.content.length > 120 ? ` <a href="javascript:;" data-full="${f.id}" style="color:#2563eb">${t('展开')}</a>` : ''}</div>
+          <div class="fb-content">${esc(f.content.length > 120 ? f.content.slice(0, 120) + '…' : f.content)}${f.content.length > 120 ? ` <a href="javascript:;" data-full="${f.id}" style="color:#2452e4">${t('展开')}</a>` : ''}</div>
           ${f.status === 'processed' && f.reply ? `<div class="fb-reply">↩ ${t('已回复：')}${esc(f.reply.length > 80 ? f.reply.slice(0, 80) + '…' : f.reply)}</div>` : ''}
         </td>
         <td style="font-size:12px;color:var(--text-3)">${esc(f.contact || '-')}</td>

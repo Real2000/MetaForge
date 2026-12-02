@@ -446,7 +446,7 @@ async function openFeedbackModal() {
         .fb-types{display:flex;gap:8px;margin-bottom:12px}
         .fb-type{flex:1;padding:10px 8px;border:1px solid #e5e7eb;border-radius:10px;cursor:pointer;text-align:center;font-size:12px;color:var(--text-2);transition:.12s}
         .fb-type:hover{border-color:#93c5fd}
-        .fb-type.on{border-color:#2563eb;background:#f0f6ff;color:#2563eb;font-weight:600}
+        .fb-type.on{border-color:#2452e4;background:#f0f6ff;color:#2452e4;font-weight:600}
         .fb-mine{margin-top:18px;border-top:1px dashed var(--border,#e5e7eb);padding-top:14px}
         .fb-item{padding:10px 12px;border:1px solid var(--surface-2,#f1f3f7);border-radius:10px;margin-bottom:8px;font-size:12px}
       </style>

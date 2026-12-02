@@ -82,7 +82,7 @@ export async function render(el) {
     .hp-hero h2{margin:0 0 6px;font-size:20px}
     .hp-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px}
     .hp-step{background:#fff;border:1px solid #eef0f4;border-radius:12px;padding:16px;position:relative}
-    .hp-step .no{position:absolute;top:-10px;left:14px;background:#2563eb;color:#fff;font-size:11px;font-weight:700;padding:2px 10px;border-radius:999px}
+    .hp-step .no{position:absolute;top:-10px;left:14px;background:#2452e4;color:#fff;font-size:11px;font-weight:700;padding:2px 10px;border-radius:999px}
     .hp-faq{margin-top:4px}
     .hp-faq details{border:1px solid #eef0f4;border-radius:12px;margin-bottom:10px;background:#fff;overflow:hidden}
     .hp-faq summary{cursor:pointer;padding:14px 16px;font-size:13.5px;font-weight:600;color:var(--text);list-style:none;display:flex;align-items:center;gap:10px}
@@ -93,11 +93,11 @@ export async function render(el) {
     .hp-faq .a{padding:14px 16px;font-size:13px;line-height:1.9;color:var(--text-2)}
     .hp-tutos{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
     .hp-tuto{background:#fff;border:1px solid #eef0f4;border-radius:12px;padding:18px 16px;cursor:pointer;transition:.15s;position:relative}
-    .hp-tuto:hover{box-shadow:0 8px 24px rgba(37,99,235,.09);transform:translateY(-2px);border-color:#dbeafe}
+    .hp-tuto:hover{box-shadow:0 8px 24px rgba(36,82,228,.09);transform:translateY(-2px);border-color:#dbeafe}
     .hp-play{width:38px;height:38px;border-radius:10px;background:#f0f6ff;display:flex;align-items:center;justify-content:center;font-size:18px;margin-bottom:10px}
     .hp-docs{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
     .hp-doc{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid #eef0f4;border-radius:10px;padding:12px 14px;cursor:pointer;font-size:13px;color:var(--text);transition:.15s}
-    .hp-doc:hover{border-color:#93c5fd;color:#2563eb}
+    .hp-doc:hover{border-color:#93c5fd;color:#2452e4}
   </style>
   <div class="page-head">
     <h2>${t('帮助中心')}</h2>
@@ -120,7 +120,7 @@ export async function render(el) {
       ${FAQS.map((f, i) => `
       <details ${i === 0 ? 'open' : ''}>
         <summary>Q${i + 1}：${esc(t(f.q))}</summary>
-        <div class="a">${esc(t(f.a))}${f.link ? ` <a href="${f.link.href}" style="color:#2563eb;font-weight:600">${t(f.link.label)} →</a>` : ''}</div>
+        <div class="a">${esc(t(f.a))}${f.link ? ` <a href="${f.link.href}" style="color:#2452e4;font-weight:600">${t(f.link.label)} →</a>` : ''}</div>
       </details>`).join('')}
     </div>
   </div>

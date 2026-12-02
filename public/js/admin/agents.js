@@ -245,7 +245,7 @@ export async function render(el) {
       <div class="api-sec">🔌 ${t('调用通道')}</div>
       ${d.channels.map(chanBlock).join('')}
       <div class="api-sec">📜 ${t('OpenAPI 3.0 规范（JSON）')}</div>
-      <details style="margin-top:2px"><summary style="cursor:pointer;font-size:12px;color:var(--brand,#2563eb)">${t('展开查看 / 复制完整 OpenAPI JSON（可导入 Swagger Editor / Apifox）')}</summary>
+      <details style="margin-top:2px"><summary style="cursor:pointer;font-size:12px;color:var(--brand,#2452e4)">${t('展开查看 / 复制完整 OpenAPI JSON（可导入 Swagger Editor / Apifox）')}</summary>
         <pre class="api-curl" data-copy="${esc(JSON.stringify(d.openapi, null, 2))}" style="max-height:340px">${esc(JSON.stringify(d.openapi, null, 2))}</pre></details>
     </div>`;
     modal({ title: t('📄 接口文档：{n}').replace('{n}', esc(d.agent.name)), body, wide: true, noFooter: true });
@@ -327,7 +327,7 @@ export async function render(el) {
         ${trend.length ? trend.map(tw => `
           <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:3px" title="${tw.day}：${tw.count} ${t('个会话')}">
             <div style="font-size:10px;color:var(--text-3)">${tw.count || ''}</div>
-            <div style="width:100%;background:linear-gradient(180deg,#3b82f6,#2563eb);border-radius:3px 3px 0 0;height:${Math.max(6, tw.count / maxC * 60)}px"></div>
+            <div style="width:100%;background:linear-gradient(180deg,#3b82f6,#2452e4);border-radius:3px 3px 0 0;height:${Math.max(6, tw.count / maxC * 60)}px"></div>
             <div style="font-size:9px;color:var(--text-3);transform:scale(.85)">${tw.day.slice(5)}</div>
           </div>`).join('') : `<div style="color:var(--text-3);font-size:12px;padding:20px 0">${t('近 14 天暂无会话')}</div>`}
       </div>

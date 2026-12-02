@@ -72,7 +72,7 @@ function setupCanvas(canvas, height) {
   return { ctx, w, h: height || 240 };
 }
 
-export function lineChart(canvas, labels, values, color = '#2563eb') {
+export function lineChart(canvas, labels, values, color = '#2452e4') {
   const { ctx, w, h } = setupCanvas(canvas, 240);
   const pad = { l: 40, r: 14, t: 16, b: 28 };
   const max = Math.max(...values, 1), min = 0;
@@ -105,7 +105,7 @@ export function lineChart(canvas, labels, values, color = '#2563eb') {
   });
 }
 
-export function barChart(canvas, labels, values, color = '#2563eb') {
+export function barChart(canvas, labels, values, color = '#2452e4') {
   const { ctx, w, h } = setupCanvas(canvas, 240);
   const pad = { l: 40, r: 14, t: 16, b: 28 };
   const max = Math.max(...values, 1);

@@ -14,7 +14,7 @@ export async function render(el) {
     editionHtml = `<span class="tag ${ed.licensed ? 'green' : 'gray'}" style="margin-left:10px;vertical-align:middle">${ed.licensed ? '✅' : '🆓'} ${esc(ed.name || (ed.licensed ? t('专业版') : t('社区版')))}${ed.licensed && ed.expires_at ? ` · ${t('到期')} ${esc(ed.expires_at)}` : ''}</span>`;
   } catch { /* 版本信息加载失败不影响看板 */ }
   const cards = [
-    { label: t('智能体总量'), num: d.cards.agentTotal, color: '#2563eb', sub: `${t('已发布')} ${d.cards.agentPublished} · ${t('含草稿（前台只展示已发布，且分类 tab 会再过滤——数字小于本卡为正常）')}` },
+    { label: t('智能体总量'), num: d.cards.agentTotal, color: '#2452e4', sub: `${t('已发布')} ${d.cards.agentPublished} · ${t('含草稿（前台只展示已发布，且分类 tab 会再过滤——数字小于本卡为正常）')}` },
     { label: t('用户总量'), num: d.cards.userTotal, color: '#7c3aed', sub: t('平台注册用户') },
     { label: t('知识库数量'), num: d.cards.kbTotal, color: '#059669', sub: `${t('文件')} ${d.cards.kbFiles} ${t('个')}` },
     { label: t('Token 总消耗'), num: fmtNum(d.cards.tokenTotal), color: '#d97706', sub: t('全部会话累计') },
@@ -89,7 +89,7 @@ export async function render(el) {
   } catch (e) { /* 部门成本报表加载失败不影响看板其余部分 */ }
 
   const labels = d.days.map(s => s.slice(5));
-  lineChart(el.querySelector('#c1'), labels, d.activeUsers, '#2563eb');
+  lineChart(el.querySelector('#c1'), labels, d.activeUsers, '#2452e4');
   lineChart(el.querySelector('#c2'), labels, d.tokensByDay, '#d97706');
   barChart(el.querySelector('#c3'), labels, d.agentGrowth, '#7c3aed');
 }

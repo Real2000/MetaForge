@@ -97,7 +97,7 @@ export async function render(el) {
   const tbody = el.querySelector('#tbody');
 
   function avatarColor(name) {
-    const cs = ['#2563eb', '#059669', '#d97706', '#db2777', '#7c3aed', '#0891b2'];
+    const cs = ['#2452e4', '#059669', '#d97706', '#db2777', '#7c3aed', '#0891b2'];
     let h = 0; for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) % 997;
     return cs[h % cs.length];
   }
@@ -245,7 +245,7 @@ export async function render(el) {
         <td>
           <b>${(u.quota_used || 0).toLocaleString('zh-CN')}</b>
           <span style="color:var(--text-3)">/ ${unlimited ? t('不限') : (u.quota_total || 0).toLocaleString('zh-CN')}</span>
-          ${!unlimited ? `<div style="background:#f1f3f7;border-radius:6px;height:5px;width:70px;margin-top:4px;overflow:hidden"><div style="width:${pct}%;height:100%;background:${pct >= 100 ? '#ef4444' : pct >= 80 ? '#f59e0b' : '#2563eb'}"></div></div>` : ''}
+          ${!unlimited ? `<div style="background:#f1f3f7;border-radius:6px;height:5px;width:70px;margin-top:4px;overflow:hidden"><div style="width:${pct}%;height:100%;background:${pct >= 100 ? '#ef4444' : pct >= 80 ? '#f59e0b' : '#2452e4'}"></div></div>` : ''}
         </td>
         <td style="color:var(--text-3);font-size:12px">${esc((u.created_at || '').slice(0, 10))}</td>
         <td>

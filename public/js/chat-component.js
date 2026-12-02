@@ -66,7 +66,7 @@ export function mountChat(el, opts) {
     el.appendChild(inp);
     const badge = document.createElement('span');
     badge.id = 'attachBadge';
-    badge.style.cssText = 'font-size:11.5px;color:#2563eb;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer';
+    badge.style.cssText = 'font-size:11.5px;color:#2452e4;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer';
     badge.title = t('点击清空附件');
     badge.onclick = () => { pendingAttach = []; renderAttachBadge(); };
     btn.parentElement.appendChild(badge);
@@ -147,7 +147,7 @@ export function mountChat(el, opts) {
         </div>
       </div>
     </div>
-    <button id="chatHelpBtn" title="${t('帮助：常见问题与快捷提问')}" style="position:fixed;right:18px;bottom:185px;width:40px;height:40px;border-radius:50%;border:1px solid var(--border,#dbeafe);background:var(--card,#fff);color:var(--text);box-shadow:0 4px 14px rgba(37,99,235,.18);cursor:pointer;font-size:17px;z-index:40;transition:.15s">❓</button>`;
+    <button id="chatHelpBtn" title="${t('帮助：常见问题与快捷提问')}" style="position:fixed;right:18px;bottom:185px;width:40px;height:40px;border-radius:50%;border:1px solid var(--border,#dbeafe);background:var(--card,#fff);color:var(--text);box-shadow:0 4px 14px rgba(36,82,228,.18);cursor:pointer;font-size:17px;z-index:40;transition:.15s">❓</button>`;
 
   // 技能按钮绑定：切换技能 → placeholder 变化 + 高亮
   const skillBtns = el.querySelectorAll('.skill-btn');
@@ -283,7 +283,7 @@ export function mountChat(el, opts) {
     const b = opts.getAgentBanner?.();
     $('#agentBanner').innerHTML = b ? `
       <div class="agent-banner">
-        <div class="big-ava" style="background:linear-gradient(135deg,${b.color1 || '#2563eb'},${b.color2 || '#7c3aed'})">${b.icon || '🤖'}</div>
+        <div class="big-ava" style="background:linear-gradient(135deg,${b.color1 || '#2452e4'},${b.color2 || '#7c3aed'})">${b.icon || '🤖'}</div>
         <div><h3>${esc(b.name)}</h3><p>${esc(b.desc || '')}</p></div>
       </div>` : '';
   }
@@ -900,7 +900,7 @@ export function mountChat(el, opts) {
       return;
     }
     const pct = q.percent;
-    const color = pct >= 90 ? '#ef4444' : pct >= 80 ? '#f59e0b' : '#2563eb';
+    const color = pct >= 90 ? '#ef4444' : pct >= 80 ? '#f59e0b' : '#2452e4';
     strip.innerHTML = `📊 ${t('本月已用')} <b style="color:var(--text)">${fmt(q.used)}</b> / ${fmt(q.total)}
       <span style="display:inline-block;width:64px;height:5px;background:var(--border,#f1f3f7);border-radius:6px;overflow:hidden"><span style="display:block;width:${pct}%;height:100%;background:${color}"></span></span>
       <b style="color:${color}">${pct}%</b>`;
@@ -1133,7 +1133,7 @@ export function mountChat(el, opts) {
     if (!skillList.length) {
       return modal({
         title: t('✨ 技能库'),
-        body: `<div style="padding:24px 20px;text-align:center;color:var(--text-3);font-size:13px;line-height:1.8">${t('还没有可用技能')}<br>${t('到「技能」页创建：写好提示词与工具组合')}<br>${t('对话中输入')} <b style="color:var(--brand,#2563eb)">@${t('技能名')}</b> ${t('即可调用')}</div>`,
+        body: `<div style="padding:24px 20px;text-align:center;color:var(--text-3);font-size:13px;line-height:1.8">${t('还没有可用技能')}<br>${t('到「技能」页创建：写好提示词与工具组合')}<br>${t('对话中输入')} <b style="color:var(--brand,#2452e4)">@${t('技能名')}</b> ${t('即可调用')}</div>`,
         foot: `<button class="btn" data-close>${t('关闭')}</button><button class="btn primary" data-go>${t('前往技能页 →')}</button>`,
         onMount(mask, close) {
           mask.querySelector('[data-close]').onclick = close;
@@ -1218,7 +1218,7 @@ export function mountChat(el, opts) {
     if (!agents.length) {
       return modal({
         title: t('🎓 专家库'),
-        body: `<div style="padding:24px 20px;text-align:center;color:var(--text-3);font-size:13px;line-height:1.8">${t('还没有已发布的智能体专家')}<br>${t('到「智能体」页创建并发布，或到「广场」启用现成专家')}<br>${t('对话中输入')} <b style="color:var(--brand,#2563eb)">@${t('专家名')}</b> ${t('即可指定')}</div>`,
+        body: `<div style="padding:24px 20px;text-align:center;color:var(--text-3);font-size:13px;line-height:1.8">${t('还没有已发布的智能体专家')}<br>${t('到「智能体」页创建并发布，或到「广场」启用现成专家')}<br>${t('对话中输入')} <b style="color:var(--brand,#2452e4)">@${t('专家名')}</b> ${t('即可指定')}</div>`,
         foot: `<button class="btn" data-close>${t('关闭')}</button><button class="btn primary" data-go>${t('前往广场 →')}</button>`,
         onMount(mask, close) {
           mask.querySelector('[data-close]').onclick = close;
@@ -1278,7 +1278,7 @@ export function mountChat(el, opts) {
         body: `<div style="font-size:12px;color:var(--text-3);margin-bottom:10px">${t('点击问题直接填入输入框问 AI，或到帮助中心查看详细文档')}</div>
           ${QUESTIONS.map(q => `
           <div class="hlp-q" data-q="${esc(q)}" style="display:flex;gap:8px;align-items:center;padding:10px 12px;border:1px solid var(--surface-2,#f1f3f7);border-radius:10px;margin-bottom:8px;cursor:pointer;font-size:13px;color:var(--text)">
-            <span style="color:var(--brand,#2563eb)">Q</span><span style="flex:1">${esc(q)}</span><span style="color:var(--text-3)">→</span>
+            <span style="color:var(--brand,#2452e4)">Q</span><span style="flex:1">${esc(q)}</span><span style="color:var(--text-3)">→</span>
           </div>`).join('')}`,
         foot: `<button class="btn" data-feedback>💬 ${t('意见反馈')}</button><button class="btn primary" data-help>📖 ${t('帮助中心')}</button>`,
         onMount(mask, close) {

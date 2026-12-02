@@ -21,8 +21,8 @@ export async function render(el) {
   <style>
     .mm-filter{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
     .mm-chip{padding:5px 14px;border-radius:999px;border:1px solid #e5e7eb;background:#fff;font-size:12px;cursor:pointer;color:#4b5563}
-    .mm-chip:hover{border-color:#93c5fd;color:#2563eb}
-    .mm-chip.on{background:#2563eb;border-color:#2563eb;color:#fff}
+    .mm-chip:hover{border-color:#93c5fd;color:#2452e4}
+    .mm-chip.on{background:#2452e4;border-color:#2452e4;color:#fff}
     .mm-search{padding:6px 12px;border:1px solid #e5e7eb;border-radius:8px;font-size:13px;width:220px}
     .mm-sel{padding:6px 10px;border:1px solid #e5e7eb;border-radius:8px;font-size:12px;max-width:180px}
     .mm-bar{display:flex;gap:8px;align-items:center;padding:8px 12px;background:#f0f7ff;border-radius:8px;margin-bottom:10px;font-size:12px}

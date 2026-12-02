@@ -24,9 +24,9 @@
   var css = {
     position: 'fixed', right: '24px', bottom: '24px', zIndex: '2147483000',
     width: '56px', height: '56px', borderRadius: '50%',
-    background: 'linear-gradient(135deg,#2563eb,#7c3aed)', color: '#fff',
+    background: 'linear-gradient(135deg,#2452e4,#7c3aed)', color: '#fff',
     fontSize: '24px', lineHeight: '56px', textAlign: 'center', cursor: 'pointer',
-    boxShadow: '0 6px 24px rgba(37,99,235,.35)', transition: 'transform .15s',
+    boxShadow: '0 6px 24px rgba(36,82,228,.35)', transition: 'transform .15s',
     userSelect: 'none', webkitUserSelect: 'none', fontFamily: 'sans-serif',
   };
   for (var k in css) ball.style[k] = css[k];

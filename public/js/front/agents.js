@@ -4,8 +4,8 @@ import { esc, toast, modal } from '../ui.js';
 import { t } from '../i18n.js';
 
 const AVA = [
-  ['#2563eb', '#7c3aed'], ['#059669', '#0d9488'], ['#d97706', '#dc2626'], ['#db2777', '#7c3aed'],
-  ['#0891b2', '#2563eb'], ['#65a30d', '#059669'], ['#ea580c', '#d97706'], ['#4f46e5', '#db2777'],
+  ['#2452e4', '#7c3aed'], ['#059669', '#0d9488'], ['#d97706', '#dc2626'], ['#db2777', '#7c3aed'],
+  ['#0891b2', '#2452e4'], ['#65a30d', '#059669'], ['#ea580c', '#d97706'], ['#4f46e5', '#db2777'],
 ];
 const ICONS = ['🤖', '🎯', '📝', '💡', '📊', '🛠️', '🌐', '📚', '✍️', '🧩'];
 
@@ -249,7 +249,7 @@ export async function render(el) {
           const text = chatInput.value.trim();
           if (!text) return toast(t('请描述你的需求'), 'err');
           conv.push({ role: 'user', content: text });
-          msgsEl.innerHTML += `<div style="margin-bottom:10px;text-align:right"><span style="display:inline-block;background:#2563eb;color:#fff;border-radius:10px;padding:6px 12px;font-size:13px">${escH(text)}</span></div>`;
+          msgsEl.innerHTML += `<div style="margin-bottom:10px;text-align:right"><span style="display:inline-block;background:#2452e4;color:#fff;border-radius:10px;padding:6px 12px;font-size:13px">${escH(text)}</span></div>`;
           chatInput.value = '';
           msgsEl.innerHTML += `<div style="margin-bottom:10px"><div class="typing" style="display:inline-flex;gap:4px"><span></span><span></span><span></span></div></div>`;
           msgsEl.scrollTop = msgsEl.scrollHeight;

@@ -22,8 +22,8 @@ export async function render(el) {
     .pr-hero p{color:var(--text-2);font-size:15px;line-height:1.8}
     .pr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;padding:10px 6% 30px;max-width:1200px;margin:0 auto}
     .pr-card{background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:28px 24px;display:flex;flex-direction:column;position:relative;transition:.15s}
-    .pr-card:hover{box-shadow:0 12px 36px rgba(37,99,235,.1);transform:translateY(-3px)}
-    .pr-card.hot{border:2px solid var(--brand);box-shadow:0 12px 36px rgba(37,99,235,.14)}
+    .pr-card:hover{box-shadow:0 12px 36px rgba(36,82,228,.1);transform:translateY(-3px)}
+    .pr-card.hot{border:2px solid var(--brand);box-shadow:0 12px 36px rgba(36,82,228,.14)}
     .pr-hot{position:absolute;top:-12px;left:50%;transform:translateX(-50%);background:var(--brand);color:#fff;font-size:11px;padding:3px 12px;border-radius:999px;white-space:nowrap}
     .pr-name{font-size:16px;font-weight:700}
     .pr-tag{font-size:12px;color:var(--text-3);margin-top:4px}

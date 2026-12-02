@@ -19,7 +19,7 @@ export async function render(el) {
   <style>
     .um-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;margin-top:14px}
     .um-card{background:#fff;border:1px solid #eef0f4;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px;transition:.15s}
-    .um-card:hover{box-shadow:0 8px 24px rgba(37,99,235,.08);border-color:#dbeafe}
+    .um-card:hover{box-shadow:0 8px 24px rgba(36,82,228,.08);border-color:#dbeafe}
     .um-name{font-size:15px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
     .um-meta{font-size:12px;color:var(--text-3);line-height:1.8;word-break:break-all}
     .um-models{display:flex;flex-wrap:wrap;gap:6px}
