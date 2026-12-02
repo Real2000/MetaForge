@@ -83,7 +83,7 @@ publicRouter.get('/.well-known/agent-card.json', (req, res) => {
   const cards = agents.map(a => buildAgentCard(a));
   res.json({
     schema: 'agent-card-v1',
-    platform: { name: '智能体开发平台', version: PLATFORM_VERSION, a2a_version: '1.0' },
+    platform: { name: 'MetaForge', version: PLATFORM_VERSION, a2a_version: '1.0' },
     agents: cards,
     total: cards.length,
     generated_at: new Date().toISOString(),

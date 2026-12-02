@@ -1,6 +1,6 @@
 [Unit]
-Description=智能体开发平台（Agent Platform）
-Documentation=https://github.com/agent-platform
+Description=MetaForge 企业级智能体平台
+Documentation=https://github.com/Real2000/MetaForge
 After=network.target network-online.target
 Wants=network-online.target
 
@@ -10,15 +10,15 @@ Type=simple
 # 用户与工作目录
 User=agent
 Group=agent
-WorkingDirectory=/opt/agent-platform
+WorkingDirectory=/opt/metaforge
 
 # 环境变量
-EnvironmentFile=/etc/agent-platform/.env
+EnvironmentFile=/etc/metaforge/.env
 Environment=NODE_ENV=production
-Environment=AGENT_DATA_DIR=/opt/agent-platform/data
+Environment=AGENT_DATA_DIR=/opt/metaforge/data
 
 # 启动命令
-ExecStart=/usr/bin/node /opt/agent-platform/server.js
+ExecStart=/usr/bin/node /opt/metaforge/server.js
 
 # 优雅停机（Express 内置了 SIGTERM 处理：停止接新连接 → 等待存量请求 → 关闭数据库 → exit 0）
 KillSignal=SIGTERM

@@ -34,7 +34,7 @@ if (!args.some(a => a.startsWith('--'))) {
   version = args[1] || 'latest';
 }
 
-const projectName = 'agent-platform';
+const projectName = 'metaforge';
 const fileName = `${projectName}-${version}.zip`;
 const filePath = path.join(outDir, fileName);
 

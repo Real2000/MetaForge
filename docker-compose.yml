@@ -14,8 +14,8 @@ services:
 
   platform:
     build: .
-    image: agent-platform:latest
-    container_name: agent-platform
+    image: metaforge:latest
+    container_name: metaforge
     restart: unless-stopped
     ports:
       - "3210:3210"

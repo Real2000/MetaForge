@@ -4,8 +4,8 @@
 # 产物（dist/，均附 sha256 清单）：
 #   metaforge-<ver>-linux-amd64.tar.gz                 docker 镜像归档（x86_64）
 #   metaforge-<ver>-linux-arm64.tar.gz                 docker 镜像归档（arm64，鲲鹏/飞腾）
-#   agent-platform-portable-<ver>-linux-x86_64.tar.gz  便携包（x86_64）
-#   agent-platform-portable-<ver>-linux-arm64.tar.gz   便携包（arm64）
+#   metaforge-portable-<ver>-linux-x86_64.tar.gz   便携包（x86_64）
+#   metaforge-portable-<ver>-linux-arm64.tar.gz    便携包（arm64）
 #   SHA256SUMS / RELEASE_MANIFEST.md
 #
 # 机制（真交叉，非仅改名——XC-4 打通 QEMU binfmt 的兑现）：

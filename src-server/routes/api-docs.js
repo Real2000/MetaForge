@@ -69,7 +69,7 @@ router.get('/', (req, res) => {
   const html = `<!DOCTYPE html>
 <html lang="zh-CN">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>API 文档 - 智能体开发平台</title>
+<title>API 文档 - MetaForge</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#0b0e15;color:#e8ecf5}
@@ -110,7 +110,7 @@ button:hover{background:#232936}
 </head>
 <body>
 <header>
-<div><h1>🚀 智能体开发平台 API</h1><div class="sub">平台 ${PLATFORM_VERSION} · OpenAPI ${OPENAPI_VERSION} · 运行时自动采集</div></div>
+<div><h1>🚀 MetaForge API</h1><div class="sub">平台 ${PLATFORM_VERSION} · OpenAPI ${OPENAPI_VERSION} · 运行时自动采集</div></div>
 <a href="/api/api-docs/openapi.json" download>📥 下载 openapi.json</a>
 </header>
 <div class="container">

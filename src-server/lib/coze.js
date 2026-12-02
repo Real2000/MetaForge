@@ -77,7 +77,7 @@ async function* chatStream(token, botId, opts = {}) {
     },
     body: JSON.stringify({
       bot_id: botId,
-      user_id: opts.user || 'agent-platform',
+      user_id: opts.user || 'metaforge',
       stream: true,
       auto_save_history: true,
       ...(opts.conversationId ? { conversation_id: opts.conversationId } : {}),

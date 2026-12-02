@@ -474,7 +474,7 @@ function globalComponents() {
           data: { type: 'object', description: '响应数据' },
         },
       },
-      AgentModel: { type: 'object', properties: { id: { type: 'string', example: 'agent-1-智能体名称' }, object: { type: 'string', example: 'model' }, owned_by: { type: 'string', example: 'agent-platform' }, description: { type: 'string' } } },
+      AgentModel: { type: 'object', properties: { id: { type: 'string', example: 'agent-1-智能体名称' }, object: { type: 'string', example: 'model' }, owned_by: { type: 'string', example: 'metaforge' }, description: { type: 'string' } } },
       ChatCompletion: {
         type: 'object',
         properties: {
@@ -514,9 +514,9 @@ function buildGlobalOpenApi(app, opts = {}) {
   const spec = {
     openapi: OPENAPI_VERSION,
     info: {
-      title: opts.title || '智能体开发平台 API',
+      title: opts.title || 'MetaForge API',
       version: opts.version || API_VERSION,
-      description: opts.description || ('企业级智能体开发平台 REST API。本文档由服务端在运行时自动采集 Express 路由表生成，覆盖全部已注册路由。\n\n' +
+      description: opts.description || ('MetaForge（企业级智能体平台）REST API。本文档由服务端在运行时自动采集 Express 路由表生成，覆盖全部已注册路由。\n\n' +
         '认证：HttpOnly Cookie（推荐）或 Bearer Token（JWT）；开放端点 /openapi/* 用智能体 API 密钥（sk-ap-xxx）。\n' +
         '响应：统一 `{ code: 0, data }` 包裹，code !== 0 时 HTTP 状态码同步为对应 4xx/5xx（BE-B1 统一响应契约）。'),
       contact: { url: 'https://github.com/Real2000/MetaForge' },

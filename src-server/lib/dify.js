@@ -106,7 +106,7 @@ async function* chatStream(endpoint, serviceKey, opts = {}) {
       inputs: {},
       query: opts.query,
       response_mode: 'streaming',
-      user: opts.user || 'agent-platform',
+      user: opts.user || 'metaforge',
       conversation_id: opts.conversationId || '',
     }),
     signal: AbortSignal.timeout(120000),
@@ -161,7 +161,7 @@ async function completionOnce(endpoint, serviceKey, opts = {}) {
     body: JSON.stringify({
       inputs: { query: opts.query },
       response_mode: 'blocking',
-      user: opts.user || 'agent-platform',
+      user: opts.user || 'metaforge',
     }),
     signal: AbortSignal.timeout(120000),
   });

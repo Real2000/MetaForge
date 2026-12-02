@@ -9,10 +9,10 @@
 #   CROSS_PLATFORM=linux-x64 sh scripts/package-portable.sh # 交叉打包（需目标平台 Node 二进制）
 #   INCLUDE_NPM_CACHE=1 sh scripts/package-portable.sh       # 额外收录 npm 离线缓存（体积较大，目标机需 rebuild 时用）
 #
-# 输出：dist/agent-platform-portable-<version>-<platform>-<arch>.tar.gz
+# 输出：dist/metaforge-portable-<version>-<platform>-<arch>.tar.gz
 #
 # 便携包目录结构：
-#   agent-platform/
+#   metaforge/
 #   ├── node/bin/node        # Node.js 运行时
 #   ├── app/                 # 项目代码（server.js/src-server/public/scripts/deploy/docs/...）
 #   │   ├── data/            # SQLite 数据目录（持久化）
@@ -33,7 +33,7 @@ PLATFORM="${CROSS_PLATFORM:-$(uname -s | tr A-Z a-z)-$(uname -m)}"
 mkdir -p "$OUT"
 TMP="$ROOT/.temp/portable-$(date +%s)"
 rm -rf "$TMP"
-PKG="$TMP/agent-platform"
+PKG="$TMP/metaforge"
 mkdir -p "$PKG"
 
 echo "[package-portable] 版本：$VERSION | 平台：$PLATFORM | 输出：$OUT"
@@ -136,7 +136,7 @@ export PORT AGENT_DATA_DIR="$DATA_DIR"
 [ -n "${AGENT_DB_READONLY:-}" ] && export AGENT_DB_READONLY
 cd "$DIR/app"
 echo "========================================"
-echo "  智能体开发平台 便携版"
+echo "  MetaForge 便携版"
 echo "  端口: $PORT"
 echo "  数据: $DATA_DIR"
 echo "========================================"
@@ -160,10 +160,10 @@ if [ -f "$APP_DIR/scripts/offline-install.sh" ]; then
 fi
 
 # ---------- 9. 打包 ----------
-OUTFILE="agent-platform-portable-$VERSION-$PLATFORM.tar.gz"
-( cd "$TMP" && tar czf "$ROOT/$OUT/$OUTFILE" agent-platform/ )
+OUTFILE="metaforge-portable-$VERSION-$PLATFORM.tar.gz"
+( cd "$TMP" && tar czf "$ROOT/$OUT/$OUTFILE" metaforge/ )
 echo
 echo "[package-portable] ✅ 便携包已生成：$OUT/$OUTFILE（$(du -sh "$OUT/$OUTFILE" 2>/dev/null | cut -f1)）"
-echo "                解压后：tar xzf $OUTFILE && cd agent-platform && sh offline-install.sh"
+echo "                解压后：tar xzf $OUTFILE && cd metaforge && sh offline-install.sh"
 echo "                启动：sh start.sh"
 rm -rf "$TMP"

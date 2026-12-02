@@ -82,7 +82,7 @@ npm run reset   # 删除数据库，重启后自动重建种子数据
 ## 目录结构
 
 ```
-agent-platform/
+metaforge/
 ├── server.js              # 服务入口（挂载全部路由 + 调度器）
 ├── src-server/
 │   ├── db.js              # Schema + 迁移框架 + 种子数据（首启自动灌入）
@@ -141,3 +141,5 @@ agent-platform/
 
 ---
 *运行数据目录 `data/` 不随仓库分发；生产环境请自行做好备份策略。*
+
+> AI生成

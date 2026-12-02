@@ -125,7 +125,7 @@ router.get('/v1/models', keyModelsLimit, keyQuota, (req, res) => {
     data: visible.map(a => ({
       id: `agent-${a.id}-${a.name}`,
       object: 'model',
-      owned_by: 'agent-platform',
+      owned_by: 'metaforge',
       description: a.description || '',
     })),
   });

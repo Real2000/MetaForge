@@ -23,7 +23,7 @@ const { PLATFORM_VERSION } = require('../src-server/lib/version');
 
 program
   .name('cli')
-  .description('智能体开发平台 CLI 管理工具')
+  .description('MetaForge CLI 管理工具')
   .version(PLATFORM_VERSION);
 
 /* ========== 用户管理 ========== */

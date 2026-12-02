@@ -58,7 +58,7 @@ async function connect(server, timeoutMs = 15000) {
   const { result, sessionId } = await rpc(server.url, server.api_key, 'initialize', {
     protocolVersion: '2025-03-26',
     capabilities: {},
-    clientInfo: { name: 'agent-platform', version: '1.0.0' },
+    clientInfo: { name: 'metaforge', version: '1.0.0' },
   }, null, timeoutMs);
   // 发送 initialized 通知（无 id，接受 202）
   try {

@@ -25,7 +25,7 @@ if (OTelEnabled) {
     const { OTLPTraceExporter } = require('@opentelemetry/exporter-otlp-grpc');
 
     const sdk = new NodeSDK({
-      serviceName: process.env.OTEL_SERVICE_NAME || '智能体开发平台',
+      serviceName: process.env.OTEL_SERVICE_NAME || 'MetaForge',
       traceExporter: new OTLPTraceExporter({
         url: process.env.OTEL_EXPORTER_OTLP_ENDPOINT || 'http://localhost:4317',
       }),
