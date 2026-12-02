@@ -21,6 +21,7 @@ const { auth, adminOnly } = require('../lib/auth');
 const evalSuite = require('../lib/eval-suite');
 const swebenchRunner = require('../lib/swebench-runner');
 const ragMetrics = require('../lib/rag-metrics'); // M4 AI-03：RAG 四指标 + 质量基线 runner
+const evalNightly = require('../lib/eval-nightly'); // AI-R3：RAG 四指标趋势 + 夜跑转正状态机
 
 const router = express.Router();
 router.use(auth);
@@ -125,11 +126,21 @@ router.get('/metrics', (req, res) => {
   res.json({ code: 0, data: evalSuite.overview() });
 });
 
-/** 多版本趋势（某套件按版本序列的三指标走势 + 逐点回退/显著性 + 趋势摘要） */
+/** 多版本趋势（某套件按版本序列的三指标走势 + 逐点回退/显著性 + 趋势摘要）；
+ *  AI-R3（2026-12-02）：suite_type=rag 时改走 evaluations 夜跑/重跑序列的四指标趋势（suite=评测集名，ref_id=kb_id 消歧） */
 router.get('/trend', (req, res) => {
   const suite = String(req.query.suite || '').trim();
   if (!suite) return res.json({ code: 400, msg: '请提供 suite' });
+  if (String(req.query.suite_type || '') === 'rag') {
+    const kbId = Number(req.query.ref_id);
+    return res.json({ code: 0, data: evalNightly.ragTrend({ suite, kbId: Number.isInteger(kbId) && kbId > 0 ? kbId : undefined, limit: req.query.limit }) });
+  }
   res.json({ code: 0, data: evalSuite.suiteTrend({ suite, suite_type: req.query.suite_type, limit: req.query.limit }) });
+});
+
+/** AI-R3：夜跑状态（观察期进度/周报模式/转正时间）——后台评测页横幅呈现 */
+router.get('/nightly-status', (req, res) => {
+  res.json({ code: 0, data: evalNightly.getNightlyStatus() });
 });
 
 /* ==================== SWE-bench-lite 真实 runner 接入（适配器） ==================== */

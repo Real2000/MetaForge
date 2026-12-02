@@ -3,7 +3,9 @@
  *  - 采集基线：选择套件，可用「实测用例 JSON / 既有评测集 / 智能体遥测」三种数据源
  *  - 基线列表：每次与同套件上一条对比（成功率↑/步数↓/干预率↓ = 无回退）
  *  - 发布关联：canvas 智能体每次发布的版本 → 关联基线
- *  内核 src-server/lib/eval-suite.js
+ *  - AI-R3（2026-12-02）：夜跑观察期/周报模式状态横幅（/eval/nightly-status）
+ *    + RAG 四指标趋势看板（/eval/trend suite_type=rag，夜跑/周报自动追加趋势点）
+ *  内核 src-server/lib/eval-suite.js + src-server/lib/eval-nightly.js
  */
 import { api } from '../api.js';
 import { esc, toast, confirmBox, modal } from '../ui.js';
@@ -21,6 +23,7 @@ export async function render(box) {
   <div class="card" style="padding:22px;margin-bottom:16px">
     <h3 style="margin-bottom:4px">🎯 ${t('RAG 质量基线')} <span class="sub">${t('检索 → 生成 → RAGAS 四指标（上下文精确率 / 上下文召回率 / 答案相关性 / 答案忠实度）')}</span></h3>
     <div style="font-size:12px;color:var(--text-3);margin-bottom:12px">${t('复用知识库评测集逐条走完整 RAG 链路并按四指标打分；同一评测集重跑即得库变更前后的量化对比（M4 AI-03）。答案侧指标需已配置模型供应商，未配置时仅产出检索侧指标。')}</div>
+    <div id="ragNightly" style="margin:0 0 12px 0"></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
       <select class="input" id="ragKb" style="width:220px"><option value="">${t('加载中…')}</option></select>
       <select class="input" id="ragEval" style="width:220px"><option value="">${t('选择该库的评测集')}</option></select>
@@ -30,6 +33,16 @@ export async function render(box) {
     <div id="ragOut" style="margin-top:12px"></div>
     <div style="margin-top:16px;font-size:13px;font-weight:600">🗂 ${t('历史 RAG 基线')}</div>
     <div id="ragHistory" style="margin-top:8px">${t('加载中…')}</div>
+  </div>
+  <div class="card" style="padding:22px;margin-bottom:16px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
+      <h3>📉 ${t('RAG 四指标趋势')} <span class="sub">${t('夜跑/周报自动追加；逐点与上次对比（±5pp 口径），劣化点标红')}</span></h3>
+      <div style="display:flex;gap:6px">
+        <select class="input" id="ragTrendSuite" style="width:230px"><option value="">${t('加载中…')}</option></select>
+        <button class="btn sm" id="ragTrendLoad">${t('查看趋势')}</button>
+      </div>
+    </div>
+    <div id="ragTrend"><div style="padding:14px;text-align:center;color:var(--text-3);font-size:13px">${t('选择 RAG 评测集查看四指标走势（夜跑观察期/周报模式自动追加趋势点）')}</div></div>
   </div>
   <div class="card" style="padding:22px;margin-bottom:16px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
@@ -473,6 +486,96 @@ export async function render(box) {
   box.querySelector('#evTrendLoad').onclick = renderTrend;
   box.querySelector('#evTrendAxis').onchange = () => { if (box.querySelector('#evTrend svg')) renderTrend(); };
   box.querySelector('#evRunner').onclick = openRunner;
+
+  // ---------- AI-R3（2026-12-02）：夜跑转正状态横幅 + RAG 四指标趋势看板 ----------
+  const RAG_METS = [
+    ['context_precision', t('上下文精确率'), '#2452e4'],
+    ['context_recall', t('上下文召回率'), '#16a34a'],
+    ['answer_relevancy', t('答案相关性'), '#f59e0b'],
+    ['faithfulness', t('答案忠实度'), '#8b5cf6'],
+  ];
+  const fmt2 = (v) => v == null || v === '' ? '—' : (+v).toFixed(2);
+
+  async function loadNightlyStatus() {
+    const el = box.querySelector('#ragNightly');
+    try {
+      const s = (await api('/eval/nightly-status')).data || {};
+      if (s.mode === 'weekly') {
+        el.innerHTML = `<span class="tag blue">🧭 ${t('周报趋势模式')}</span>
+          <span class="tag green">${t('已转正')} ${esc((s.transitioned_at || '').slice(0, 10))}</span>
+          <span class="tag gray">${t('每')} ${s.weekly_interval_days || 7} ${t('天自动重跑并产出周报')} · ${t('最近夜跑')} ${esc(s.last_run_day || '—')}</span>`;
+      } else {
+        const need = s.required_nights || 7, cur = s.clean_streak || 0;
+        el.innerHTML = `<span class="tag orange">🔭 ${t('夜跑观察期')}</span>
+          <span class="tag ${cur > 0 ? 'green' : 'gray'}">${t('连续零回归')} ${cur}/${need} ${t('晚')}</span>
+          ${s.obs_start ? `<span class="tag gray">${t('起算')} ${esc(s.obs_start)} · ${t('最近夜跑')} ${esc(s.last_run_day || '—')}</span>` : ''}
+          <span class="tag gray">${t('连续')} ${need} ${t('晚零回归后自动转周报趋势模式（D-8 分级预算）')}</span>`;
+      }
+    } catch { el.innerHTML = ''; }
+  }
+
+  async function loadRagTrendSuites() {
+    const sel = box.querySelector('#ragTrendSuite');
+    try {
+      const list = (((await api('/eval/suites')).data || {}).suites || []).filter(s => s.suite_type === 'rag');
+      sel.innerHTML = list.length
+        ? list.map(s => `<option value="${esc(s.name)}" data-ref="${s.ref_id != null ? s.ref_id : ''}">${esc(s.label || s.name)}</option>`).join('')
+        : `<option value="">${t('暂无 RAG 评测集')}</option>`;
+    } catch (e) { sel.innerHTML = `<option value="">${esc(e.message)}</option>`; }
+  }
+
+  // 零依赖手绘 SVG：四指标 0~1.0 折线；null 段断开（无答案轮）；劣化点标红放大
+  function ragTrendSvg(pts) {
+    const W = 660, H = 230, padL = 36, padR = 16, padT = 14, padB = 30;
+    const iw = W - padL - padR, ih = H - padT - padB, n = pts.length;
+    const X = (i) => n === 1 ? padL + iw / 2 : padL + iw * i / (n - 1);
+    const Y = (v) => padT + ih * (1 - Math.max(0, Math.min(1, v)));
+    const num = (m, k) => (m && m[k] != null && m[k] !== '' && Number.isFinite(+m[k])) ? +m[k] : null;
+    const series = (k, c) => {
+      const seg = pts.map((p, i) => (num(p.metrics, k) == null ? null : `${X(i).toFixed(1)},${Y(num(p.metrics, k)).toFixed(1)}`));
+      const runs = []; let cur = [];
+      seg.forEach(s => { if (s == null) { if (cur.length) runs.push(cur); cur = []; } else cur.push(s); });
+      if (cur.length) runs.push(cur);
+      const lines = runs.map(r => `<polyline fill="none" stroke="${c}" stroke-width="2" points="${r.join(' ')}"/>`).join('');
+      const dots = pts.map((p, i) => num(p.metrics, k) == null ? '' :
+        `<circle cx="${X(i)}" cy="${Y(num(p.metrics, k))}" r="${p.verdict === 'degraded' ? 4.5 : 3}" fill="${p.verdict === 'degraded' ? 'var(--danger,#dc2626)' : c}"><title>${esc(p.label || ('#' + p.id))}: ${fmt2(num(p.metrics, k))}</title></circle>`).join('');
+      return lines + dots;
+    };
+    const grid = [0, 0.25, 0.5, 0.75, 1].map(g => `<line x1="${padL}" y1="${Y(g)}" x2="${W - padR}" y2="${Y(g)}" stroke="var(--line,#eee)"/><text x="${padL - 6}" y="${Y(g) + 4}" font-size="10" fill="var(--text-3)" text-anchor="end">${g}</text>`).join('');
+    const xl = pts.map((p, i) => `<text x="${X(i)}" y="${H - 8}" font-size="10" fill="var(--text-3)" text-anchor="middle">${esc(String(p.label || '').slice(5, 10))}</text>`).join('');
+    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;max-width:${W}px" role="img">${grid}${RAG_METS.map(([k, , c]) => series(k, c)).join('')}${xl}</svg>
+      <div style="font-size:12px;color:var(--text-3);margin-top:4px">${RAG_METS.map(([, lb, c]) => `<span style="color:${c}">━</span> ${lb}`).join(' &nbsp; ')} &nbsp; <span style="color:var(--danger,#dc2626)">●</span> ${t('劣化点')}</div>`;
+  }
+
+  async function renderRagTrend() {
+    const sel = box.querySelector('#ragTrendSuite');
+    const el = box.querySelector('#ragTrend');
+    const suite = sel.value; const opt = sel.selectedOptions[0];
+    if (!suite) { toast(t('请选择评测集'), 'err'); return; }
+    el.innerHTML = `<span style="color:var(--text-3)">${t('加载中…')}</span>`;
+    try {
+      const d = (await api(`/eval/trend?suite=${encodeURIComponent(suite)}&suite_type=rag&ref_id=${encodeURIComponent(opt?.dataset.ref || '')}`)).data;
+      const pts = d.points || [];
+      if (!pts.length) { el.innerHTML = `<div style="padding:16px;text-align:center;color:var(--text-3);font-size:13px">${t('该评测集暂无趋势点（夜跑/重跑后自动追加）')}</div>`; return; }
+      const s = d.summary || {}; const net = s.net_pp || {};
+      const chips = [
+        `<span class="tag blue">${pts.length} ${t('个趋势点')}</span>`,
+        `<span class="tag red">${t('劣化点')} ${s.degraded_points ?? 0}</span>`,
+        `<span class="tag green">${t('改善点')} ${s.improved_points ?? 0}</span>`,
+        ...RAG_METS.filter(([k]) => net[k] != null).map(([k, lb]) => `<span class="tag gray">${lb} ${net[k] > 0 ? '+' : ''}${net[k]}pp</span>`),
+      ];
+      el.innerHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap;font-size:12px;margin-bottom:10px">${chips.join('')}</div>${ragTrendSvg(pts)}
+        <div style="margin-top:10px;display:flex;flex-direction:column;gap:5px">${pts.map(p => `<div style="font-size:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <b style="min-width:88px">${esc(p.label || ('#' + p.id))}</b>
+          <span style="color:var(--text-3)">${RAG_METS.map(([k]) => fmt2(p.metrics[k])).join(' / ')}</span>
+          ${p.verdict === 'first' ? `<span class="tag gray">${t('首次')}</span>` : p.verdict === 'degraded' ? `<span class="tag red">${t('劣化')}</span>` : p.verdict === 'improved' ? `<span class="tag green">${t('改善')}</span>` : `<span class="tag gray">${t('平稳')}</span>`}
+        </div>`).join('')}</div>`;
+    } catch (e) { el.innerHTML = `<span style="color:var(--danger,#dc2626)">${esc(e.message)}</span>`; }
+  }
+
+  box.querySelector('#ragTrendLoad').onclick = renderRagTrend;
+  loadNightlyStatus();   // AI-R3：夜跑观察期/周报模式状态横幅
+  loadRagTrendSuites();  // AI-R3：RAG 四指标趋势看板
 
   loadMetrics();
   loadSuites();

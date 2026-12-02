@@ -23,12 +23,12 @@
 # 在项目根目录执行
 sh scripts/package-portable.sh
 # 如需交叉打包目标平台（需备好目标平台 Node 二进制）
-CROSS_PLATFORM=linux-x64 sh scripts/package-portable.sh
+CROSS_PLATFORM=linux-x86_64 sh scripts/package-portable.sh   # 或 linux-arm64
 # 目标机缺少匹配的预编译二进制、需要离线 rebuild 时，附带 npm 离线缓存
 INCLUDE_NPM_CACHE=1 sh scripts/package-portable.sh
 ```
 
-输出：`dist/agent-platform-portable-<version>-<platform>-<arch>.tar.gz`
+输出：`dist/metaforge-portable-<version>-linux-<arch>.tar.gz`（arch：x86_64 / arm64）
 
 包内结构：
 
@@ -51,8 +51,8 @@ INCLUDE_NPM_CACHE=1 sh scripts/package-portable.sh
 
 ```sh
 # 拷贝便携包到目标机（U 盘 / 内网传输均可）
-tar xzf agent-platform-portable-*.tar.gz
-cd agent-platform
+tar xzf metaforge-portable-*.tar.gz
+cd metaforge
 
 # 离线安装自检（不联网）
 sh offline-install.sh
@@ -79,17 +79,17 @@ sh stop.sh
 后台常驻（systemd，可选）：
 
 ```ini
-# /etc/systemd/system/agent-platform.service
+# /etc/systemd/system/metaforge.service
 [Unit]
-Description=Agent Platform
+Description=MetaForge
 After=network.target
 
 [Service]
 Type=simple
-WorkingDirectory=/opt/agent-platform/app
+WorkingDirectory=/opt/metaforge/app
 Environment=PORT=3210
-Environment=AGENT_DATA_DIR=/opt/agent-platform/data
-ExecStart=/opt/agent-platform/node/bin/node server.js
+Environment=AGENT_DATA_DIR=/opt/metaforge/data
+ExecStart=/opt/metaforge/node/bin/node server.js
 Restart=always
 RestartSec=3
 User=agent
@@ -100,7 +100,7 @@ WantedBy=multi-user.target
 ```
 
 ```sh
-systemctl daemon-reload && systemctl enable --now agent-platform
+systemctl daemon-reload && systemctl enable --now metaforge
 ```
 
 > 服务读取的数据目录环境变量是 **`AGENT_DATA_DIR`**（不是 `DATA_DIR`）；

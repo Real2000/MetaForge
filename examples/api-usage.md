@@ -1,4 +1,4 @@
-# 智能体开发平台 API 调用示例
+# MetaForge API 调用示例
 
 本文档提供用 JS (Node.js) 和 Python 调用平台 REST API 的示例。
 

@@ -54,9 +54,9 @@ sha256sum -c SHA256SUMS                      # 先校验
 docker load -i metaforge-1.0.0-linux-<arch>.tar.gz
 docker run -d --name metaforge -p 3210:3210 -v /opt/metaforge/data:/app/data metaforge:1.0.0-<arch>
 
-# 便携包路径
-sha256sum -c SHA256SUMS && tar xzf agent-platform-portable-1.0.0-linux-<arch>.tar.gz
-cd agent-platform && sh offline-install.sh && PORT=3210 sh start.sh
+# 便携包路径（2026-12-02 起产物名为 metaforge-portable-*）
+sha256sum -c SHA256SUMS && tar xzf metaforge-portable-1.0.0-linux-<arch>.tar.gz
+cd metaforge && sh offline-install.sh && PORT=3210 sh start.sh
 ```
 
 ## 五、边界与后续
@@ -66,5 +66,22 @@ cd agent-platform && sh offline-install.sh && PORT=3210 sh start.sh
 - **loong64（龙芯）** 无本地构建/模拟能力，归 **IC-4 实机构建**（路线见 XC-4 文档 §三）；
 - 镜像/便携包内容与当前提交同步构建（见 RELEASE_MANIFEST 的 commit 字段）；后续代码变更需重跑
   `sh scripts/release-offline.sh` 重新出包。
+
+## 六、2026-12-02 更新：V1.0 重新出包（品牌更名 + 全量最新代码）
+
+§一上表为 2026-11-26 IC-3 验收时的历史记录（便携包当时为旧品牌名 `agent-platform-portable-*`，旧包已归档
+`dist/archive-旧包-20261126/`）。基于最新提交 `1a8c3af`（含 AR-4 签发机、交付清理、V1.0 版本统一、
+品牌更名 MetaForge、Forge Ink UI）重新出包，构建约 28 分钟：
+
+| 产物（dist/） | 架构 | 大小 | sha256 |
+|---|---|---|---|
+| `metaforge-1.0.0-linux-amd64.tar.gz` | x86_64 | 144M | `d3e32e7f…8d369` |
+| `metaforge-1.0.0-linux-arm64.tar.gz` | arm64 | 129M | `2138ce4f…6372` |
+| `metaforge-portable-1.0.0-linux-x86_64.tar.gz` | x86_64 | 176M | `c79ccd13…45d1` |
+| `metaforge-portable-1.0.0-linux-arm64.tar.gz` | arm64 | 176M | `856f3bfa…020a` |
+
+交付级校验：SHA256SUMS 独立复核 4/4 OK；amd64 镜像归档回灌 `docker load` 成功且镜像内 `PLATFORM_VERSION`
+实测 **V1.0**；便携包结构抽查（start.sh / offline-install.sh / 目标架构 node / server.js）齐全。
+完整哈希与构建信息见 `dist/SHA256SUMS` 与 `dist/RELEASE_MANIFEST.md`。
 
 > AI生成

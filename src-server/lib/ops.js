@@ -24,6 +24,12 @@ function dayKey(d = new Date()) {
 
 /** 每日数据库备份（VACUUM INTO：在线一致性快照，WAL 安全） */
 function dailyBackup() {
+  // RDS/托管库场景一键静音（2026-12-02）：应用容器内无 pg_dump 与 docker CLI，且 RDS 无超户、
+  // 业务账号被 FORCE RLS 拦死 pg_dump（COPY 与游标取数双实测报错）——内置备份每日必败写
+  // err_logs。设 AGENT_BACKUP_DISABLED=1 显式跳过，改依赖数据库服务侧自动备份（RDS 自动备份+PITR）。
+  if (config.get('backup_disabled')) {
+    return { ok: true, skipped: true, msg: '数据库自动备份已禁用（backup_disabled=1）——依赖数据库服务侧备份' };
+  }
   // OPS-3（2026-11-24）PG 补轨：VACUUM INTO 为 SQLite 专有，PG 模式改走 pg_dump
   //（-Fc custom 格式：内建压缩 + pg_restore 自校验 + 排除表选项）。sqlite 模式行为不变。
   if ((process.env.DB_DIALECT || 'sqlite') !== 'sqlite') {
@@ -343,7 +349,7 @@ function startOps(guard) {
     run('uploads', cleanupUploads);
     run('logs', archiveLogs);
   }, 30 * 60000);
-  console.log(`[ops] 运维任务已启动（每日备份保留 ${KEEP_BACKUPS} 份 / 产物保留 ${UPLOAD_TTL_DAYS} 天 / 日志保留 ${LOG_TTL_DAYS} 天 / 记忆摘要已开启 / 评测回归已开启）`);
+  console.log(`[ops] 运维任务已启动（每日备份保留 ${KEEP_BACKUPS} 份 / 产物保留 ${UPLOAD_TTL_DAYS} 天 / 日志保留 ${LOG_TTL_DAYS} 天 / 记忆摘要已开启 / 评测回归已开启）${config.get('backup_disabled') ? '　⚠️ 数据库自动备份已禁用（backup_disabled=1，依赖数据库服务侧备份）' : ''}`);
 
   // OPS-2（2026-11-25）：健康监控与阈值告警——事件循环采样常驻 + 5 分钟巡检
   //（区别于上面 30 分钟的备份组：健康巡检需要更细粒度；独立间隔零干扰）。
@@ -373,7 +379,7 @@ function startOps(guard) {
       console.error('[ops][eval-nightly] 夜跑异常（不阻断调度循环）：', e.message));
   };
   setInterval(evalTick, 30 * 60000);
-  console.log('[ops][eval-nightly] 评测夜跑已启用（每日 03:00，RAGAS 重跑 + 前后对比自动报告）');
+  console.log('[ops][eval-nightly] 评测夜跑已启用（03:00 窗口；AI-R3：观察期 7 晚零回归后自动转周报趋势模式，此后每 7 天重跑并产出周报）');
   // U0-8：启动后 2 分钟跑第一轮摘要，后每 2 小时检查
   setTimeout(() => run('digest', digestMemories), 120000);
   setInterval(() => run('digest', digestMemories), 120 * 60000);

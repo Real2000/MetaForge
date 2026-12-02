@@ -7,7 +7,7 @@
 #   1) 替换下方 path / replica 路径为实际部署路径（或改用环境变量）；
 #   2) 启动：litestream replicate -config deploy/litestream.yml
 #   3) 首次初始化本地副本：bash scripts/replica-bootstrap.sh
-#   4) 应用侧设置：export AGENT_DB_READONLY=/var/lib/agent-platform/replica/platform.db
+#   4) 应用侧设置：export AGENT_DB_READONLY=/var/lib/metaforge/replica/platform.db
 #
 # 注意：
 #   - S3/OSS 凭证请经环境变量注入（勿写死在仓库）：LITESTREAM_ACCESS_KEY_ID / LITESTREAM_SECRET_ACCESS_KEY；
@@ -15,19 +15,19 @@
 
 dbs:
   # ---------- 主库（被同步源） ----------
-  - path: /var/lib/agent-platform/data/platform.db
+  - path: /var/lib/metaforge/data/platform.db
 
     replicas:
       # ---------- 本地只读副本（供 AGENT_DB_READONLY 使用） ----------
       - type: file
-        path: /var/lib/agent-platform/replica
+        path: /var/lib/metaforge/replica
         retention: 168h
         sync-interval: 10s
 
       # ---------- 对象存储副本（异地容灾，可选；不需要时可整段删除） ----------
       - type: s3
-        bucket: agent-platform-backup
-        path: agent-platform/platform.db
+        bucket: metaforge-backup
+        path: metaforge/platform.db
         region: cn-north-1
         endpoint: https://oss-cn-north-1.aliyuncs.com   # 非 AWS 对象存储时填写，AWS 可删除此行
         access-key-id: ${LITESTREAM_ACCESS_KEY_ID}

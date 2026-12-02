@@ -5896,7 +5896,7 @@ function t(name, fn) {
         // 国密密文 EtM 完整性
         process.env.AGENT_ENCRYPTION_KEY = k1; process.env.AGENT_CRYPTO_ALGO = 'sm4'; delete process.env.AGENT_ENCRYPTION_KEY_PREV; cu.resetKeyCache();
         const ct = cu.encrypt('完整性样本');
-        const flip = (s, i) => { const seg = s.split('.'); const last = i === 3 ? seg[3] : seg[i]; seg[i] = (i === 3 ? last.slice(0, -2) + (last.endsWith('00') ? '11' : '00') : '0' + last.slice(1)); return seg.join('.'); };
+        const flip = (s, i) => { const seg = s.split('.'); const last = i === 3 ? seg[3] : seg[i]; seg[i] = (i === 3 ? last.slice(0, -2) + (last.endsWith('00') ? '11' : '00') : (last[0] === '0' ? '1' : '0') + last.slice(1)); return seg.join('.'); };
         assert.strictEqual(cu.decrypt(flip(ct, 3)), '', 'ct 翻位应被 MAC 拒解（返回空串 fail-closed）');
         assert.strictEqual(cu.decrypt(flip(ct, 1)), '', 'iv 翻位应被 MAC 拒解');
         // 轮换正交：k1 国密密文 → k2 主钥 + k1 进 PREV
@@ -13019,6 +13019,160 @@ print('PY_OK')
       assert.ok(/table: 'token_blacklist', keys: \['jti'\]/.test(authSrc), 'token 黑名单应锚定 jti 冲突目标（dm 侧 MERGE 幂等去重）');
       const favSrc = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'routes', 'skills-market.js'), 'utf8');
       assert.ok(/keys: \['username', 'item_type', 'item_id'\]/.test(favSrc), '收藏应锚定三列复合唯一约束');
+    });
+  }
+
+  // ==================== M12 · AI-R3 夜跑转正（2026-12-02）：观察期台账 / 7 晚自动转正 / 周报模式 / RAG 四指标趋势 ====================
+  console.log('【M12】AI-R3 夜跑转正——台账回填/断夜重置/转正幂等/周报自动产出/RAG 趋势/备份禁用开关');
+  {
+    const { runRagNightly, getNightlyStatus, ragTrend, __resetDay, __constants } = require('../src-server/lib/eval-nightly');
+
+    await t('AI-R3：源码形态锚点——状态机常量/内部键/回填签名/转正幂等/路由挂载/备份开关', () => {
+      const nightSrc = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'lib', 'eval-nightly.js'), 'utf8');
+      assert.strictEqual(__constants.OBS_REQUIRED_NIGHTS, 7, '观察期连续 7 晚（D-8 口径）');
+      assert.strictEqual(__constants.WEEKLY_INTERVAL_DAYS, 7, '周报模式每 7 天重跑（分级预算收敛 7×）');
+      assert.ok(/STATE_KEY = 'eval_nightly_state'/.test(nightSrc), '台账应存 _config 内部键（config.js 只认 CONFIG_DEFS，零打扰）');
+      assert.ok(/substr\(created_at,12,2\)='03'/.test(nightSrc), '回填应按 03:00~03:59 夜跑行签名识别（机制上线不重置已过观察期）');
+      assert.ok(/st\.mode !== 'observe' \|\| st\.clean_streak < OBS_REQUIRED_NIGHTS/.test(nightSrc), '转正判定应幂等（mode 翻转后不再触发）');
+      assert.ok(/if \(st\.mode === 'weekly'\) weeklyReport\(st, today, out\)/.test(nightSrc), '周报应仅在本夜以周报模式执行时产出（转正当晚不发）');
+      const evalRouteSrc = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'routes', 'eval.js'), 'utf8');
+      assert.ok(/nightly-status/.test(evalRouteSrc), '/eval/nightly-status 应挂载（后台横幅数据源）');
+      assert.ok(/evalNightly\.ragTrend\(\{ suite, kbId/.test(evalRouteSrc), '/eval/trend 应支持 suite_type=rag（四指标趋势）');
+      const opsSrc = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'lib', 'ops.js'), 'utf8');
+      assert.ok(/config\.get\('backup_disabled'\)/.test(opsSrc), 'dailyBackup 应受 backup_disabled 开关控制（RDS 托管库场景一键静音）');
+      const cfgSrc = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'lib', 'config.js'), 'utf8');
+      assert.ok(/AGENT_BACKUP_DISABLED/.test(cfgSrc), 'CONFIG_DEFS 应含 backup_disabled（env AGENT_BACKUP_DISABLED）');
+      const evUiSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'admin', 'eval.js'), 'utf8');
+      assert.ok(/ragTrendSuite/.test(evUiSrc) && /\/eval\/nightly-status/.test(evUiSrc), '后台评测页应有 RAG 趋势看板与夜跑状态横幅');
+    });
+
+    await t('AI-R3：状态机行为——回填/断夜重置/劣化清零/7 晚转正幂等/周报自动产出/RAG 趋势/备份开关', async () => {
+      const setState = (st) => {
+        db.prepare("DELETE FROM _config WHERE key='eval_nightly_state'").run();
+        if (st) db.prepare("INSERT INTO _config (key,value,updated_at) VALUES ('eval_nightly_state',?,'x')").run(JSON.stringify(st));
+      };
+      const dayKeyOf = (offsetDays) => new Date(Date.now() - offsetDays * 86400000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Shanghai' });
+      db.prepare(`INSERT INTO kbs (name,description,enabled,owner,created_at) VALUES ('AI-R3 夜跑测试库','',1,'air3u',datetime('now','localtime'))`).run();
+      const kbId = db.prepare(`SELECT id FROM kbs WHERE name='AI-R3 夜跑测试库'`).get().id;
+      db.prepare(`INSERT INTO kb_files (kb_id,name,size,status,chunk_count,created_at) VALUES (?,'制度.docx',1024,'success',1,datetime('now','localtime'))`).run(kbId);
+      const fid = db.prepare('SELECT id FROM kb_files WHERE kb_id=? ORDER BY id DESC').get(kbId).id;
+      db.prepare('INSERT INTO kb_chunks (file_id,kb_id,content) VALUES (?,?,?)').run(fid, kbId, '年假需提前三天申请，按工龄递增天数。');
+      const MET = { context_precision: 0.9, context_recall: 0.9, answer_relevancy: 0.9, faithfulness: 0.9 };
+      const insNight = (name, day, metrics) => db.prepare(
+        `INSERT INTO evaluations (name,kb_id,type,dataset,status,score,metrics,created_at) VALUES (?,?,'rag','[]','done',0,?,?)`)
+        .run(name, kbId, JSON.stringify(metrics), `${day} 03:18:00`);
+      const clearNightlyRows = () => db.prepare("DELETE FROM evaluations WHERE name LIKE 'AI-R3%'").run();
+      const config = require('../src-server/lib/config');
+      const { dailyBackup } = require('../src-server/lib/ops');
+      let server;
+      try {
+        // ---- 回填：连续两晚干净计 2；断夜从最近晚重起；劣化夜清零（机制上线不重置已过观察期）----
+        setState(null);
+        insNight('AI-R3·回填集', dayKeyOf(3), MET);
+        insNight('AI-R3·回填集', dayKeyOf(2), MET);
+        let s = getNightlyStatus();
+        assert.strictEqual(s.mode, 'observe', '缺省模式为观察期');
+        assert.strictEqual(s.clean_streak, 2, '回填：连续两晚零回归应计 2');
+        assert.strictEqual(s.obs_start, dayKeyOf(3), '观察期起算日=连续链首晚');
+        insNight('AI-R3·回填集', dayKeyOf(0), MET); // dayKeyOf(1) 无行 → 断夜
+        setState(null);
+        s = getNightlyStatus();
+        assert.strictEqual(s.clean_streak, 1, '断夜（停机漏跑）应从最近晚重起为 1');
+        assert.strictEqual(s.obs_start, dayKeyOf(0), '断夜后起算日=最近晚');
+        clearNightlyRows();
+        insNight('AI-R3·回填集', dayKeyOf(1), MET);
+        insNight('AI-R3·回填集', dayKeyOf(0), { ...MET, context_precision: 0.7 }); // -20pp 劣化夜
+        setState(null);
+        s = getNightlyStatus();
+        assert.strictEqual(s.clean_streak, 0, '最近晚劣化应清零连续计数');
+
+        // ---- 转正：预置 6 晚 + 本夜干净实跑 → streak=7 自动转 weekly，一次性通知 ----
+        clearNightlyRows();
+        db.prepare(`INSERT INTO evaluations (name,kb_id,type,dataset,status,created_at) VALUES ('AI-R3·转正集',?,'rag',?,'done',datetime('now','localtime'))`)
+          .run(kbId, JSON.stringify([{ query: '年假规则', expect_terms: ['年假'] }]));
+        setState({ mode: 'observe', obs_start: dayKeyOf(6), clean_streak: 6, last_run_day: dayKeyOf(1), transitioned_at: '' });
+        __resetDay();
+        const rb = await runRagNightly();
+        assert.strictEqual(rb.ok, true, '夜跑应 ok');
+        assert.strictEqual(rb.runCount, 1, '应实跑 1 集');
+        s = getNightlyStatus();
+        assert.strictEqual(s.mode, 'weekly', '连续 7 晚零回归应自动转周报趋势模式');
+        assert.ok(s.transitioned_at, '转正时间应落账');
+        assert.strictEqual(db.prepare("SELECT COUNT(*) c FROM notifications WHERE title='评测夜跑转正（AI-R3）'").get().c, 1, '转正应一次性通知平台超管');
+        assert.ok(db.prepare("SELECT id FROM op_logs WHERE action='评价夜跑转正'").get(), '转正应落 op_logs 审计');
+        __resetDay();
+        const again = await runRagNightly();
+        assert.ok(again.skipped && /周报模式/.test(again.msg), '周报模式未满 7 天应跳过');
+        assert.strictEqual(db.prepare("SELECT COUNT(*) c FROM notifications WHERE title='评测夜跑转正（AI-R3）'").get().c, 1, '转正通知不应重复（幂等）');
+
+        // ---- 周报：weekly 到期实跑 → 周报自动产出（通知 + 审计 + 最近夜跑日更新）----
+        clearNightlyRows();
+        db.prepare(`INSERT INTO evaluations (name,kb_id,type,dataset,status,created_at) VALUES ('AI-R3·周报集',?,'rag',?,'done',datetime('now','localtime'))`)
+          .run(kbId, JSON.stringify([{ query: '年假规则', expect_terms: ['年假'] }]));
+        setState({ mode: 'weekly', obs_start: '', clean_streak: 0, last_run_day: '2026-11-01', transitioned_at: '2026-11-30 03:20:00' });
+        __resetDay();
+        const rw = await runRagNightly();
+        assert.strictEqual(rw.runCount, 1, '周报模式到期应实跑');
+        assert.strictEqual(db.prepare("SELECT COUNT(*) c FROM notifications WHERE title='RAG 质量周报'").get().c, 1, '周报应自动产出并通知超管');
+        assert.ok(db.prepare("SELECT id FROM op_logs WHERE action='评价周报'").get(), '周报应落 op_logs 审计');
+        s = getNightlyStatus();
+        assert.strictEqual(s.last_run_day, dayKeyOf(0), '周报实跑后应更新最近夜跑日');
+
+        // ---- RAG 四指标趋势：时间序 + 逐点 verdict + 四指标首末净变化 ----
+        const tr = ragTrend({ suite: 'AI-R3·周报集', kbId });
+        assert.ok(tr.count >= 2, '趋势应含预置行与本夜实跑行');
+        assert.strictEqual(tr.points[0].verdict, 'first', '首点无基准');
+        assert.ok(tr.summary && tr.summary.net_pp
+          && ['context_precision', 'context_recall', 'answer_relevancy', 'faithfulness'].every(k => k in tr.summary.net_pp), '摘要应含四指标首末净变化');
+
+        // ---- HTTP：/nightly-status 与 /trend(rag) 权限与口径 ----
+        const express = require('express');
+        const evRouter = require('../src-server/routes/eval');
+        const { sign } = require('../src-server/lib/auth');
+        if (!db.prepare("SELECT id FROM users WHERE username='air3u'").get()) {
+          db.prepare("INSERT INTO users (username,password,nickname,role,status,must_change_pwd,created_at) VALUES ('air3u','x','air3','admin',1,0,datetime('now','localtime'))").run();
+        }
+        const tok3 = sign({ uid: db.prepare("SELECT id FROM users WHERE username='air3u'").get().id, exp: Date.now() + 3600000 });
+        const app = express(); app.use(express.json()); app.use('/api/eval', evRouter);
+        await new Promise(r => { server = app.listen(0, '127.0.0.1', r); });
+        const hb = `http://127.0.0.1:${server.address().port}`;
+        const HJ = async (p, tk) => (await fetch(hb + p, { headers: { ...(tk ? { authorization: 'Bearer ' + tk } : {}) } })).json();
+        assert.strictEqual((await fetch(hb + '/api/eval/nightly-status')).status, 401, '未认证 401');
+        const st3 = await HJ('/api/eval/nightly-status', tok3);
+        assert.strictEqual(st3.code, 0);
+        assert.ok(st3.data.mode && st3.data.required_nights === 7, '状态接口应返回模式与观察期口径');
+        const tr3 = await HJ(`/api/eval/trend?suite=${encodeURIComponent('AI-R3·周报集')}&suite_type=rag&ref_id=${kbId}`, tok3);
+        assert.strictEqual(tr3.code, 0);
+        assert.ok(tr3.data.points.length >= 2, 'RAG 趋势接口应返回时间序点');
+        assert.strictEqual((await HJ('/api/eval/trend?suite=&suite_type=rag', tok3)).code, 400, '缺 suite 400');
+
+        // ---- 备份禁用开关（RDS 托管库场景一键静音）----
+        const backupDir = path.join(process.env.AGENT_DATA_DIR, 'backups');
+        const beforeFiles = fs.existsSync(backupDir) ? fs.readdirSync(backupDir).length : 0;
+        config.set('backup_disabled', true);
+        const rdis = dailyBackup();
+        assert.ok(rdis && rdis.skipped, '禁用后应跳过备份');
+        assert.strictEqual(fs.existsSync(backupDir) ? fs.readdirSync(backupDir).length : 0, beforeFiles, '禁用后不应新增备份产物');
+        config.set('backup_disabled', false);
+        const todayFile = path.join(process.env.AGENT_DATA_DIR, 'backups', `platform-${dayKeyOf(0)}.db`);
+        if (fs.existsSync(todayFile)) fs.unlinkSync(todayFile); // 清当日已存在的幂等产物（smoke 主流程全量服务段可能已备份），验证恢复开关后真实落盘
+        const ren = dailyBackup();
+        assert.ok(ren && !ren.skipped, '恢复开关后应回到正常备份路径');
+        assert.ok(fs.existsSync(todayFile), '恢复后应真实落盘当日备份文件');
+      } finally {
+        __resetDay();
+        const kb = db.prepare(`SELECT id FROM kbs WHERE name='AI-R3 夜跑测试库'`).get();
+        if (kb) {
+          db.prepare('DELETE FROM evaluations WHERE kb_id=?').run(kb.id);
+          db.prepare('DELETE FROM kb_chunks WHERE kb_id=?').run(kb.id);
+          db.prepare('DELETE FROM kb_files WHERE kb_id=?').run(kb.id);
+          db.prepare('DELETE FROM kbs WHERE id=?').run(kb.id);
+        }
+        db.prepare("DELETE FROM _config WHERE key='eval_nightly_state'").run();
+        db.prepare("DELETE FROM notifications WHERE title IN ('评测夜跑转正（AI-R3）','RAG 质量周报')").run();
+        db.prepare("DELETE FROM users WHERE username='air3u'").run();
+        if (server) await new Promise(r => server.close(r));
+      }
     });
   }
 
