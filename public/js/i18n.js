@@ -52,6 +52,12 @@ const EN = {
   '热重载': 'Reload',
   '复制指纹': 'Copy fingerprint',
   '保存域名': 'Save domain',
+  '选择 license.json 文件': 'Choose license.json',
+  '或直接拖拽文件到本卡片': 'or drag the file onto this card',
+  '粘贴激活': 'Activate from text',
+  '请先粘贴 License 内容': 'Paste the License content first',
+  '内容不是合法 JSON': 'Content is not valid JSON',
+  '文件选择器无反应时（部分应用内浏览器限制），可用文本粘贴激活：用文本编辑器打开 license.json，复制全部内容粘贴到下方。': 'If the file picker does not respond (some in-app browsers restrict it), use text paste: open license.json in a text editor, copy the whole content and paste it below.',
   // 平台大模型展示区（2026-12-03）：我的模型页顶「平台大模型」区块
   '平台大模型': 'Platform Models',
   '管理员在后台接入的模型，此处实时同步展示（含默认 ⭐）': 'Platform models configured by admin sync here in real time (⭐ = default)',

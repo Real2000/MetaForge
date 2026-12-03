@@ -41,10 +41,19 @@ export async function render(el) {
     <div class="lic-banner" id="licBanner"></div>
     <div class="lic-card" id="licStatus">⏳ ${t('加载中…')}</div>
 
-    <div class="lic-card">
+    <div class="lic-card" id="licDrop">
       <div style="font-size:14px;font-weight:700;margin-bottom:6px">⬆️ ${t('上传 License 激活')}</div>
       <div class="lic-hint">${t('选择供应商签发的 license.json（服务端验签通过才会落盘并即时生效；验签失败不会覆盖现有授权）。批量/离线部署也可把文件直接放到')} <code>data/license.json</code> ${t('后点「热重载」。')}</div>
-      <input type="file" id="licFile" accept=".json,application/json" style="font-size:12px">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <button class="btn primary sm" id="licPickBtn">📁 ${t('选择 license.json 文件')}</button>
+        <input type="file" id="licFile" accept=".json,application/json" style="display:none">
+        <span class="lic-hint" style="margin:0">${t('或直接拖拽文件到本卡片')}</span>
+      </div>
+      <div style="margin-top:12px;border-top:1px dashed #eef0f3;padding-top:10px">
+        <div class="lic-hint" style="margin:0 0 6px">${t('文件选择器无反应时（部分应用内浏览器限制），可用文本粘贴激活：用文本编辑器打开 license.json，复制全部内容粘贴到下方。')}</div>
+        <textarea id="licPaste" class="input" rows="4" placeholder='{"customer":"...","edition":"...","signature":"..."}' style="width:100%;box-sizing:border-box;font-family:ui-monospace,monospace;font-size:11px"></textarea>
+        <button class="btn" id="licPasteBtn" style="margin-top:8px">📋 ${t('粘贴激活')}</button>
+      </div>
     </div>
 
     <div class="lic-card">
@@ -142,18 +151,39 @@ export async function render(el) {
     catch { toast(text, 'info'); }
   };
 
-  el.querySelector('#licFile').onchange = async (ev) => {
-    const file = ev.target.files && ev.target.files[0];
-    if (!file) return;
+  /** 统一提交入口：文件选择 / 拖拽 / 文本粘贴三条通道共用（服务端验签+落盘+热加载） */
+  async function submitLicenseText(text) {
+    let license;
+    try { license = JSON.parse(text); } catch { return toast(t('内容不是合法 JSON'), 'err'); }
     try {
-      const text = await file.text();
-      let license;
-      try { license = JSON.parse(text); } catch { return toast(t('文件不是合法 JSON'), 'err'); }
       const j = await api('/edition/upload', { method: 'POST', body: { license } });
       toast(j.msg || t('已激活'));
       renderStatus(j.data);
+      el.querySelector('#licPaste').value = '';
     } catch (e) { toast(e.message, 'err'); }
+  }
+
+  el.querySelector('#licPickBtn').onclick = () => el.querySelector('#licFile').click();
+  el.querySelector('#licFile').onchange = async (ev) => {
+    const file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    await submitLicenseText(await file.text());
     ev.target.value = ''; // 允许重复选择同一文件重试
+  };
+  el.querySelector('#licPasteBtn').onclick = () => {
+    const text = el.querySelector('#licPaste').value.trim();
+    if (!text) return toast(t('请先粘贴 License 内容'), 'err');
+    submitLicenseText(text);
+  };
+  // 拖拽上传：部分应用内浏览器不弹文件对话框，但拖拽经常仍可用
+  const drop = el.querySelector('#licDrop');
+  drop.ondragover = (ev) => { ev.preventDefault(); drop.style.borderColor = '#2452e4'; };
+  drop.ondragleave = () => { drop.style.borderColor = ''; };
+  drop.ondrop = async (ev) => {
+    ev.preventDefault(); drop.style.borderColor = '';
+    const file = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+    if (!file) return;
+    await submitLicenseText(await file.text());
   };
 
   await load();
