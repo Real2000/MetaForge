@@ -136,7 +136,12 @@ router.post('/upload', (req, res) => {
     if (!cur.licensed) {
       return res.json({ code: 0, msg: `License 已写入，但当前仍未生效：${reasonDescription(cur.reason)}`, data: cur });
     }
-    res.json({ code: 0, msg: 'License 已激活并即时生效', data: cur });
+    // 绑定项因本机未配置域名被跳过时必须显式提醒——否则「绑定别人的域名」的票会被静默激活，
+    // 商业绑定防线形同虚设（fail-open 允许激活，但运营需知情并补配域名）
+    const skippedTip = (cur.bind_skipped && cur.bind_skipped.length)
+      ? `（⚠️ 本票绑定了 ${cur.bind_skipped.join('、')}，但本机未配置对外域名，绑定校验被跳过——请尽快在本页配置域名以确保授权绑定有效）`
+      : '';
+    res.json({ code: 0, msg: 'License 已激活并即时生效' + skippedTip, data: cur });
   } catch (e) {
     res.json({ code: 500, msg: '写入失败：' + e.message });
   }
