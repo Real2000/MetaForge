@@ -8,6 +8,7 @@
  */
 const express = require('express');
 const dal = require('../lib/dal'); // BE-C1 统一查询出口（方言翻译，租户收敛见 tenantWhere）
+const { currentDialect } = require('../lib/upsert'); // XC-2：AGENT_DB_DRIVER 权威源的方言判定（与 buildUpsert 同源）
 const { db, now } = require('../db');
 const { auth } = require('../lib/auth');
 const { validateWorkflowV2 } = require('../lib/workflow-schema');
@@ -17,8 +18,14 @@ router.use(auth);
 
 /** 列表（轻量：不下发 workflow 大 JSON） */
 router.get('/', (req, res) => {
+  // json_each 为 sqlite 专属表函数（2026-12-03 云端 PG 暴露）；PG/kingbase 用
+  // jsonb_array_length 等价改写，dm 同走通用分支（workflow JSON 数组长度的 JS 兜底口径）
+  const isSQLite = currentDialect() === 'sqlite';
+  const nodesExpr = isSQLite
+    ? `(SELECT COUNT(*) FROM json_each(workflow, '$.nodes'))`
+    : `jsonb_array_length(COALESCE(workflow::jsonb -> 'nodes', '[]'::jsonb))`;
   const rows = dal.q(`SELECT id,slug,name,icon,category,description,scene,builtin,use_count,created_by,created_at,
-    (SELECT COUNT(*) FROM json_each(workflow, '$.nodes')) AS nodes_count
+    ${nodesExpr} AS nodes_count
     FROM workflow_templates ORDER BY builtin DESC, use_count DESC, id ASC`);
   res.json({ code: 0, data: rows });
 });
