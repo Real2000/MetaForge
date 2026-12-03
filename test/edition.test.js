@@ -38,12 +38,22 @@ function t(name, fn) {
   }
   function dateAfter(days) { const d = new Date(); d.setDate(d.getDate() + days); return localDateStr(d); }
 
-  /** 签发测试 License：canonical 手工按字母序键构造（不调被测 canonicalOf，防两端同源缺陷互相掩盖） */
+  /** 签发测试 License：canonical 手工按字母序键构造（不调被测 canonicalOf，防两端同源缺陷互相掩盖）。
+   *  V3：固定五字段 + 可选签名字段（bind/license_type/limits/maintenance_until）存在才纳入，键递归排序 */
   function signLicense(fields) {
-    const canonical = JSON.stringify({
-      customer: fields.customer, edition: fields.edition, expires_at: fields.expires_at,
-      issued_at: fields.issued_at, license_key: fields.license_key,
-    });
+    const fixed = ['customer', 'edition', 'expires_at', 'issued_at', 'license_key'];
+    const opt = ['bind', 'license_type', 'limits', 'maintenance_until'];
+    const keys = [...fixed];
+    for (const k of opt) if (fields[k] !== undefined && fields[k] !== null) keys.push(k);
+    keys.sort();
+    const stable = (v) => {
+      if (Array.isArray(v)) return v.map(stable);
+      if (v && typeof v === 'object') { const o = {}; for (const k of Object.keys(v).sort()) o[k] = stable(v[k]); return o; }
+      return v;
+    };
+    const o = {};
+    for (const k of keys) o[k] = stable(fields[k]);
+    const canonical = JSON.stringify(o);
     return { ...fields, signature: crypto.sign(null, Buffer.from(canonical, 'utf8'), PRIV).toString('hex') };
   }
   /** 写入 license.json 并热加载（模拟运维放票后刷新） */
@@ -87,13 +97,21 @@ function t(name, fn) {
     assert.strictEqual(cur.licensed, false);
     assert.strictEqual(cur.customer, null, '篡改票的客户名不得外泄到版本快照');
   });
-  await t('④ 过期 License（expires_at 在昨天）→ community；到期日当天仍有效（< 今天才算过期）', () => {
-    const expired = writeLicense(signLicense({ customer: '过期客户', edition: 'professional', expires_at: dateAfter(-1), issued_at: localDateStr(), license_key: 'ee'.repeat(16) }));
+  await t('④ 订阅过期：昨天到期→宽限期内保持+grace标记；到期15天→community；到期日当天仍有效', () => {
+    // V3 语义：subscription 到期后 14 天宽限——昨天到期仍在宽限内，edition 保持但 grace=true
+    const inGrace = writeLicense(signLicense({ customer: '宽限客户', edition: 'professional', expires_at: dateAfter(-1), issued_at: localDateStr(), license_key: 'ee'.repeat(16) }));
+    assert.strictEqual(inGrace.edition, 'professional', '宽限期内 edition 应保持');
+    assert.strictEqual(inGrace.licensed, true);
+    assert.strictEqual(inGrace.grace, true, '应标记宽限期');
+    assert.ok(inGrace.grace_ends >= dateAfter(13), `宽限截止应约为到期后 14 天：${inGrace.grace_ends}`);
+    // 到期 15 天（超出 14 天宽限）→ 降级 community
+    const expired = writeLicense(signLicense({ customer: '过期客户', edition: 'professional', expires_at: dateAfter(-15), issued_at: localDateStr(), license_key: 'dd'.repeat(16) }));
     assert.strictEqual(expired.edition, 'community');
     assert.strictEqual(expired.reason, 'expired');
     const lastDay = writeLicense(signLicense({ customer: '末日电晕', edition: 'professional', expires_at: localDateStr(), issued_at: localDateStr(), license_key: 'ff'.repeat(16) }));
     assert.strictEqual(lastDay.licensed, true, '到期日当天应仍有效');
     assert.strictEqual(lastDay.days_left, 0);
+    assert.strictEqual(lastDay.grace, false, '到期日当天不属宽限');
   });
   await t('⑤ 损坏 JSON（非法文本）→ community 降级不抛错（reason=badjson）', () => {
     const cur = writeLicense(null); // 写入 'not a json'
@@ -160,6 +178,55 @@ function t(name, fn) {
     // 独立预计算期望串：五字段恰好按 customer<edition<expires_at<issued_at<license_key 字母序，多余字段（signature/extra）不参与
     assert.strictEqual(E.canonicalOf(lic), JSON.stringify({ customer: 'c', edition: 'e', expires_at: 'x', issued_at: 'y', license_key: 'z' }));
     assert.ok(E.canonicalOf(lic).indexOf('"signature"') === -1, 'signature 本身不得参与签名内容');
+  });
+
+  console.log('【5】V3 商业授权（买断/订阅/试用/绑定/限额）');
+  await t('⑪ 买断 perpetual：expires_at 不参与降级 + 维保资格 upgrade_allowed', () => {
+    // 买断永久：expires_at=9999-12-31；维保期内 → upgrade_allowed=true
+    const perp = writeLicense(signLicense({ customer: '买断客户', edition: 'enterprise', license_type: 'perpetual', expires_at: '9999-12-31', issued_at: localDateStr(), maintenance_until: dateAfter(200), license_key: 'a1'.repeat(16) }));
+    assert.strictEqual(perp.edition, 'enterprise');
+    assert.strictEqual(perp.licensed, true);
+    assert.strictEqual(perp.license_type, 'perpetual');
+    assert.strictEqual(perp.upgrade_allowed, true, '维保期内应可升级');
+    assert.strictEqual(perp.maintenance_until, dateAfter(200));
+    // 维保过期 → 仍 licensed、不降级，仅 upgrade_allowed=false
+    const perpOld = writeLicense(signLicense({ customer: '维保过期客户', edition: 'enterprise', license_type: 'perpetual', expires_at: '9999-12-31', issued_at: dateAfter(-800), maintenance_until: dateAfter(-500), license_key: 'a2'.repeat(16) }));
+    assert.strictEqual(perpOld.edition, 'enterprise', '买断维保过期不影响使用（永久可用）');
+    assert.strictEqual(perpOld.licensed, true);
+    assert.strictEqual(perpOld.upgrade_allowed, false, '维保外版本不允许升级新版本');
+    // 历史 v1 License（无 license_type）按 subscription 语义——已有用例②~④覆盖
+  });
+  await t('⑫ 试用 trial：同订阅到期语义 + trial 标记', () => {
+    const tr = writeLicense(signLicense({ customer: '试用客户', edition: 'professional', license_type: 'trial', expires_at: dateAfter(20), issued_at: localDateStr(), license_key: 'a3'.repeat(16) }));
+    assert.strictEqual(tr.license_type, 'trial');
+    assert.strictEqual(tr.edition, 'professional');
+    assert.strictEqual(tr.grace, false);
+  });
+  await t('⑬ 部署绑定：host 匹配通过 / 不匹配 badbind 降级 / 子域命中域名绑定', () => {
+    const os = require('os');
+    const host = os.hostname().toLowerCase();
+    const ok1 = writeLicense(signLicense({ customer: '绑定客户', edition: 'professional', expires_at: dateAfter(100), issued_at: localDateStr(), license_key: 'a4'.repeat(16), bind: [`host:${host}`] }));
+    assert.strictEqual(ok1.licensed, true, '本机 hostname 绑定应通过');
+    assert.strictEqual(ok1.bind_matched, 'host:' + host);
+    const bad = writeLicense(signLicense({ customer: '串货客户', edition: 'professional', expires_at: dateAfter(100), issued_at: localDateStr(), license_key: 'a5'.repeat(16), bind: ['host:definitely-not-this-host-xyz'] }));
+    assert.strictEqual(bad.edition, 'community', '绑定不匹配应降级');
+    assert.strictEqual(bad.reason, 'badbind');
+    // 域名未配置时 domain 绑定项跳过（fail-open 不锁死）
+    const noDomain = writeLicense(signLicense({ customer: '未配域名客户', edition: 'professional', expires_at: dateAfter(100), issued_at: localDateStr(), license_key: 'a6'.repeat(16), bind: ['domain:customer.example.com'] }));
+    assert.strictEqual(noDomain.licensed, true, '域名未配置时 domain 绑定应跳过而非锁死');
+    assert.ok(Array.isArray(noDomain.bind_skipped) && noDomain.bind_skipped.length === 1, '应记录跳过的绑定项');
+  });
+  await t('⑭ limits 限额字段透传 + 加固对象 canonical（键序无关）', () => {
+    // 故意以非字母序构造 limits，验签端 stable 序列化应仍通过
+    const lim = writeLicense(signLicense({ customer: '限额客户', edition: 'professional', expires_at: dateAfter(100), issued_at: localDateStr(), license_key: 'a7'.repeat(16), limits: { max_users: 500, max_tenants: 5 } }));
+    assert.strictEqual(lim.licensed, true, 'limits 参与签名且验签通过');
+    assert.deepStrictEqual(lim.limits, { max_tenants: 5, max_users: 500 });
+    // 篡改 limits 值 → 验签失败（防绕过限额）
+    const tampered = { ...signLicense({ customer: '限额客户2', edition: 'professional', expires_at: dateAfter(100), issued_at: localDateStr(), license_key: 'a8'.repeat(16), limits: { max_users: 500 } }) };
+    tampered.limits = { max_users: 999999 };
+    const cur = writeLicense(tampered);
+    assert.strictEqual(cur.edition, 'community', '篡改限额应验签失败降级');
+    assert.strictEqual(cur.reason, 'badsig');
   });
 
   // 清理临时库（与 smoke.js 同款临时目录约定）

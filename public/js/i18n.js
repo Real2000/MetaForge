@@ -42,6 +42,16 @@ const EN = {
   '还没有已发布的智能体专家': 'No published expert agents yet',
   '已指定专家': 'Expert set',
   '我的模型': 'My Models',
+  // License 授权管理（V3 商业授权 2026-12-03）
+  'License 授权': 'License',
+  '上传 License 激活': 'Activate License',
+  '本机指纹（绑定用）': 'Machine Fingerprint (for binding)',
+  '私有化买断': 'Perpetual (on-premise)',
+  '包周期订阅': 'Subscription',
+  '买断（永久）': 'Perpetual',
+  '热重载': 'Reload',
+  '复制指纹': 'Copy fingerprint',
+  '保存域名': 'Save domain',
   // 平台大模型展示区（2026-12-03）：我的模型页顶「平台大模型」区块
   '平台大模型': 'Platform Models',
   '管理员在后台接入的模型，此处实时同步展示（含默认 ⭐）': 'Platform models configured by admin sync here in real time (⭐ = default)',

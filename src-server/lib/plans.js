@@ -13,6 +13,7 @@ const PLANS = {
   },
   pro: {
     key: 'pro', name: '专业版', price: 199, priceLabel: '¥199', period: '每月',
+    yearlyPrice: 1990, yearlyLabel: '¥1990/年（约省 2 个月）', // V3 包周期（2026-12-03）：年付约 10 个月价
     tagline: '重度使用者与小团队的生产力档',
     quota: 5000000, agents: 20, kbs: 10,
     features: ['每月 500 万 Tokens', '最多 20 个智能体', '10 个知识库', '全量模型接入 + 自有模型源', 'API 开放接口', '工单支持（8×5）'],

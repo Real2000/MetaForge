@@ -64,6 +64,7 @@ export async function render(el) {
       <div class="pr-name">${esc(t(p.name))}</div>
       <div class="pr-tag">${esc(t(p.tagline))}</div>
       <div class="pr-price"><b>${esc(t(p.priceLabel))}</b><span>/ ${esc(t(p.period))}</span></div>
+      ${p.yearlyPrice ? `<div style="font-size:12px;color:var(--text-3);margin-top:2px">${t('年付')} ¥${p.yearlyPrice}/年（${t('约省 2 个月')}）</div>` : ''}
       <ul class="pr-ul">
         ${p.features.map(f => `<li>${esc(t(f))}</li>`).join('')}
         ${p.notIncluded.map(f => `<li class="no">${esc(t(f))}</li>`).join('')}

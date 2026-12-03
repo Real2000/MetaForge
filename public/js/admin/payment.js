@@ -166,13 +166,14 @@ export async function render(el) {
   }
 
   function openNewOrder() {
-    const planOpts = plans.filter(p => p.price != null).map(p => `<option value="${esc(p.key)}">${esc(p.name)}（¥${p.price}/${esc(p.period || '')}）</option>`).join('');
+    const planOpts = plans.filter(p => p.price != null).map(p => `<option value="${esc(p.key)}">${esc(p.name)}（¥${p.price}/${esc(p.period || '')}${p.yearlyPrice ? `；年付 ¥${p.yearlyPrice}` : ''}）</option>`).join('');
     modal({
       title: t('新建订单'),
       body: `
         <div class="form-item"><label>${t('订单类型')}</label>
           <select class="input" id="oType"><option value="subscribe">${t('订阅套餐')}</option><option value="recharge">${t('钱包充值')}</option></select></div>
         <div class="form-item" id="planRow"><label>${t('套餐')}</label><select class="input" id="oPlan">${planOpts || `<option value="">${t('无可用在线套餐')}</option>`}</select></div>
+        <div class="form-item" id="cycleRow"><label>${t('计费周期')}</label><select class="input" id="oCycle"><option value="monthly">${t('月付')}</option><option value="yearly">${t('年付（约省 2 个月）')}</option></select></div>
         <div class="form-item" id="amtRow" style="display:none"><label>${t('充值金额（元）')}</label><input class="input" id="oAmt" type="number" min="1" step="1" value="100"></div>
         <div class="form-item"><label>${t('支付渠道')}</label>
           <select class="input" id="oChannel"><option value="sandbox">${t('沙箱（联调）')}</option><option value="wechat">${t('微信支付')}</option><option value="alipay">${t('支付宝')}</option></select></div>
@@ -182,12 +183,16 @@ export async function render(el) {
         const ty = () => mask.querySelector('#oType').value;
         mask.querySelector('#oType').onchange = () => {
           mask.querySelector('#planRow').style.display = ty() === 'subscribe' ? '' : 'none';
+          mask.querySelector('#cycleRow').style.display = ty() === 'subscribe' ? '' : 'none';
           mask.querySelector('#amtRow').style.display = ty() === 'recharge' ? '' : 'none';
         };
         mask.querySelector('[data-cancel]').onclick = close;
         mask.querySelector('[data-ok]').onclick = async () => {
           const body = { type: ty(), channel: mask.querySelector('#oChannel').value };
-          if (ty() === 'subscribe') body.plan_key = mask.querySelector('#oPlan').value;
+          if (ty() === 'subscribe') {
+            body.plan_key = mask.querySelector('#oPlan').value;
+            body.billing_cycle = mask.querySelector('#oCycle').value; // V3 包周期：月付/年付
+          }
           else body.amount = +mask.querySelector('#oAmt').value || 0;
           if (IS_SUPER) { const v = +mask.querySelector('#oTid').value; if (v > 0) body.tenant_id = v; }
           try {

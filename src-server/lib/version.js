@@ -8,5 +8,8 @@ const PLATFORM_VERSION = 'V1.0'; // 平台产品版本（人类可读；软著�
 const API_VERSION = '1.0.0';      // 对外 REST API 契约版本（OpenAPI info.version）
 const OPENAPI_VERSION = '3.1.0';  // OpenAPI 规范版本
 const SDK_VERSION = '1.0.0';      // 官方 SDK 版本
+// V3 商业化（2026-12-03）：当前版本发布日期——买断 License 的升级资格判定基准
+// （maintenance_until >= RELEASE_DATE 才允许升级到本版本；发新版本时必须同步更新此日期）
+const RELEASE_DATE = '2026-12-03';
 
-module.exports = { PLATFORM_VERSION, API_VERSION, OPENAPI_VERSION, SDK_VERSION };
+module.exports = { PLATFORM_VERSION, API_VERSION, OPENAPI_VERSION, SDK_VERSION, RELEASE_DATE };

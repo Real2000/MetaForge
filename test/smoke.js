@@ -4786,19 +4786,27 @@ function t(name, fn) {
       assert.strictEqual(cur.customer, null, '篡改票信息不得外泄');
       assert.strictEqual(E.hasFeature('agents'), true, '降级后基础功能照常');
     });
-    await t('License 过期（expires_at 昨天）→ community 降级（V2.2 #8）', () => {
+    await t('License 过期（expires_at 15 天前，超出 14 天宽限）→ community 降级；昨天到期仍在宽限期（V2.2 #8 / V3 宽限）', () => {
       const crypto = require('crypto'), fs = require('fs'), path = require('path');
       const E = require('../src-server/lib/edition');
       const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
       process.env.LICENSE_PUBKEY_HEX = publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('hex');
       const p = (n) => String(n).padStart(2, '0');
       const dstr = (d) => `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-      const y = new Date(); y.setDate(y.getDate() - 1);
-      const fields = { customer: '过期公司', edition: 'enterprise', expires_at: dstr(y), issued_at: dstr(y), license_key: '11'.repeat(16) };
-      const signature = crypto.sign(null, Buffer.from(JSON.stringify(fields), 'utf8'), privateKey).toString('hex');
-      fs.writeFileSync(path.join(process.env.AGENT_DATA_DIR, 'license.json'), JSON.stringify({ ...fields, signature }));
+      const mk = (days) => {
+        const d = new Date(); d.setDate(d.getDate() + days);
+        const fields = { customer: '过期公司', edition: 'enterprise', expires_at: dstr(d), issued_at: dstr(d), license_key: '11'.repeat(16) };
+        return { ...fields, signature: crypto.sign(null, Buffer.from(JSON.stringify(fields), 'utf8'), privateKey).toString('hex') };
+      };
+      // V3（2026-12-03）宽限期：到期后 14 天内 edition 保持（grace 标记）——昨天到期不再直接降级
+      fs.writeFileSync(path.join(process.env.AGENT_DATA_DIR, 'license.json'), JSON.stringify(mk(-1)));
+      const graceCur = E.refreshLicense();
+      assert.strictEqual(graceCur.licensed, true, '昨天到期应处于宽限期（保持授权）');
+      assert.strictEqual(graceCur.grace, true, '宽限期应打 grace 标记');
+      // 超出 14 天宽限 → 降级
+      fs.writeFileSync(path.join(process.env.AGENT_DATA_DIR, 'license.json'), JSON.stringify(mk(-15)));
       const cur = E.refreshLicense();
-      assert.strictEqual(cur.edition, 'community', '过期 License 应降级社区版');
+      assert.strictEqual(cur.edition, 'community', '宽限结束应降级社区版');
       assert.strictEqual(cur.reason, 'expired');
       delete process.env.LICENSE_PUBKEY_HEX; // 清理：不污染后续用例与生产内置公钥态
     });
@@ -4830,8 +4838,8 @@ function t(name, fn) {
       };
       fs.writeFileSync(licFile, JSON.stringify(mk(20)));
       assert.strictEqual(E.refreshLicense().licensed, true, '前置：覆写合法 License 后 refresh 应生效（licensed=true）');
-      // 运行期文件被替换为过期 License（续期失败/授权被回收场景）——调度链路必须即时感知
-      fs.writeFileSync(licFile, JSON.stringify(mk(-1)));
+      // 运行期文件被替换为「宽限结束」的过期 License（超 14 天宽限；续期失败/授权被回收场景）——调度链路必须即时感知
+      fs.writeFileSync(licFile, JSON.stringify(mk(-15)));
       assert.strictEqual(E.checkExpiryNotice(), false, '过期态 checkExpiryNotice 不写提醒（days_left<0）');
       assert.strictEqual(E.currentEdition().licensed, false, 'R1 核心：调度链路运行后缓存必须已降级（修复前 checkExpiryNotice 吃 currentEdition() 启动快照，长期运行进程过期永不降级）');
       assert.strictEqual(E.currentEdition().reason, 'expired');

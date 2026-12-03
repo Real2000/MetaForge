@@ -57,19 +57,23 @@ function planQuota(planKey) {
 
 /**
  * 创建订单。
- * @param {object} p { tenantId, type='subscribe'|'recharge', planKey, amount, channel='sandbox', subject, operator }
+ * @param {object} p { tenantId, type='subscribe'|'recharge', planKey, amount, channel='sandbox', subject, operator, billingCycle='monthly'|'yearly' }
  * @returns {{ok:true, order:object} | {ok:false, msg:string}}
  */
-function createOrder({ tenantId, type = 'subscribe', planKey = '', amount, channel = 'sandbox', subject = '', operator = '' } = {}) {
+function createOrder({ tenantId, type = 'subscribe', planKey = '', amount, channel = 'sandbox', subject = '', operator = '', billingCycle = 'monthly' } = {}) {
   const tid = Number(tenantId);
   if (!Number.isFinite(tid) || tid <= 0) return { ok: false, msg: '缺少有效租户' };
   if (!CHANNELS.includes(channel)) return { ok: false, msg: '不支持的支付渠道' };
   let amt;
+  let cycle = 'monthly';
   if (type === 'subscribe') {
     const key = String(planKey || '').trim();
     if (!PLANS[key]) return { ok: false, msg: '套餐不存在' };
     if (PLANS[key].price == null) return { ok: false, msg: '该套餐为定制报价，请走线下签约' };
-    amt = planPrice(key);
+    // V3 包周期（2026-12-03）：月付/年付双周期——年付价由套餐结算（通常≈10 个月价）
+    cycle = String(billingCycle || 'monthly') === 'yearly' ? 'yearly' : 'monthly';
+    if (cycle === 'yearly' && !(PLANS[key].yearlyPrice > 0)) return { ok: false, msg: '该套餐未开放年付，请选月付' };
+    amt = cycle === 'yearly' ? round6(PLANS[key].yearlyPrice) : planPrice(key);
     planKey = key;
   } else if (type === 'recharge') {
     amt = round6(amount);
@@ -79,9 +83,10 @@ function createOrder({ tenantId, type = 'subscribe', planKey = '', amount, chann
     return { ok: false, msg: '不支持的订单类型' };
   }
   const orderNo = newOrderNo();
-  const subj = subject || (type === 'subscribe' ? `订阅 ${planOf(planKey).name}` : `钱包充值 ¥${amt}`);
+  const cycleLabel = cycle === 'yearly' ? '年付' : '月付';
+  const subj = subject || (type === 'subscribe' ? `订阅 ${planOf(planKey).name}（${cycleLabel}）` : `钱包充值 ¥${amt}`);
   dal.runq(`INSERT INTO payment_orders (order_no,tenant_id,type,plan_key,amount,channel,subject,status,operator,meta,created_at)
-    VALUES (?,?,?,?,?,?,?, 'pending', ?, '{}', datetime('now','localtime'))`, [orderNo, tid, type, planKey, amt, channel, subj, operator]);
+    VALUES (?,?,?,?,?,?,?, 'pending', ?, ?, datetime('now','localtime'))`, [orderNo, tid, type, planKey, amt, channel, subj, operator, JSON.stringify({ billing_cycle: cycle })]);
   return { ok: true, order: getOrder(orderNo) };
 }
 
@@ -176,14 +181,19 @@ function markPaid(orderNo, { amount, channel, eventId, operator = 'system' } = {
   return { ok: true, order: getOrder(orderNo) };
 }
 
-/** 订单生效：订阅 → 写订阅 + 下发配额 + 置租户套餐；充值 → 记钱包 */
+/** 订单生效：订阅 → 写订阅 + 下发配额 + 置租户套餐；充值 → 记钱包
+ *  V3（2026-12-03）：订阅周期从订单 meta.billing_cycle 读取——月付 +1 月 / 年付 +1 年
+ *  （历史订单 meta 无该字段时按 +1 月，零行为变化） */
 function activate(order) {
   const tid = Number(order.tenant_id);
   if (order.type === 'subscribe') {
     const quota = planQuota(order.plan_key);
+    let cycle = 'monthly';
+    try { cycle = (JSON.parse(order.meta || '{}').billing_cycle) || 'monthly'; } catch { /* 历史订单无 meta：按月度 */ }
     const start = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Shanghai' });
     const end = (() => {
-      const d = new Date(); d.setMonth(d.getMonth() + 1);
+      const d = new Date();
+      if (cycle === 'yearly') d.setFullYear(d.getFullYear() + 1); else d.setMonth(d.getMonth() + 1);
       return d.toLocaleDateString('sv-SE', { timeZone: 'Asia/Shanghai' });
     })();
     const existing = dal.getq('SELECT id FROM tenant_subscriptions WHERE tenant_id=?', [tid]);

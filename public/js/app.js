@@ -45,6 +45,7 @@ const routes = {
   '/admin/mcp': { page: () => import('./admin/mcp.js'), layout: 'admin', title: 'MCP 服务', admin: true },
   '/admin/quota': { page: () => import('./admin/quota.js'), layout: 'admin', title: '用量与配额', admin: true },
   '/admin/payment': { page: () => import('./admin/payment.js'), layout: 'admin', title: '租户账单与订阅', admin: true }, // MT-11/13
+  '/admin/license': { page: () => import('./admin/license.js'), layout: 'admin', title: 'License 授权', admin: true }, // V3 商业授权：状态/上传激活/绑定指纹
   '/admin/bridge': { page: () => import('./admin/bridge.js'), layout: 'admin', title: '桌面端升级', admin: true }, // D2-3 桌面端升级通道
   '/admin/feedback': { page: () => import('./admin/feedback.js'), layout: 'admin', title: '意见反馈', admin: true },
 };
@@ -81,6 +82,7 @@ const adminNav = [
   { href: '#/admin/security', ic: '🛡️', label: '安全合规' },
   { href: '#/admin/quota', ic: '💳', label: '用量与配额' },
   { href: '#/admin/payment', ic: '🧾', label: '租户账单与订阅' }, // MT-11/13 租户账单 + 支付订阅闭环
+  { href: '#/admin/license', ic: '📜', label: 'License 授权' }, // V3 商业授权（买断/订阅/绑定）
   { href: '#/admin/bridge', ic: '🛰️', label: '桌面端升级' }, // D2-3
   { href: '#/admin/feedback', ic: '💬', label: '意见反馈' },
 ];

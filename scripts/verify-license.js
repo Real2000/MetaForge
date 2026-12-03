@@ -1,24 +1,18 @@
-/** License 独立验证工具（V2.3 2026-10-31；AR-4 2026-12-01 支持 kid 多公钥 keyring）
+/** License 独立验证工具（V2.3 2026-10-31；AR-4 2026-12-01 支持 kid 多公钥 keyring；V3 2026-12-03 商业授权）
  *  生产公钥轮换后的部署机自检，不依赖服务进程与数据目录。
  *  用法：
  *    node scripts/verify-license.js --file data/license.json
  *    node scripts/verify-license.js --file data/license.json --pubkey <新公钥hex>
- *      --file    License JSON 路径（必填；独立读取该指定文件——绝不调用 lib/edition.js 的
- *                refreshLicense/currentEdition，那两个读的是服务数据目录的 data/license.json）
- *      --pubkey  验签公钥 hex（可选；不传则用 lib/edition.js 生效公钥表——内置 keyring 或
- *                LICENSE_PUBKEYS/LICENSE_PUBKEY_HEX 覆盖值）
- *  轮换自检场景（配套 docs/AR-4签发机私钥托管方案.md）：
- *    签发机新钥签发 License → 新公钥 {kid, hex} 随版本进 keyring（或应急设 LICENSE_PUBKEYS）→
- *    将 license.json 放入 data/ → 先用本工具验证签名链路无误 → 再重启或 POST /api/edition/reload 生效。
- *  验签/字段校验/到期判断与 lib/edition.js loadLicense 同口径（直接复用其导出
- *  verifySignature/resolveKeyring/canonicalOf/reasonDescription/publicKeyFromHex/localDateStr——
+ *  验签/字段校验/到期判断与 lib/edition.js loadLicense 同口径（直接复用其导出，
  *  消灭照抄双实现漂移；keyring 选钥规则也与服务端完全一致）。
+ *  V3 判定链与服务端同步：买断 perpetual 不参与到期降级（只看维保 upgrade_allowed），
+ *  订阅/试用到期后 14 天宽限；绑定校验依赖部署机指纹（本工具额外支持 --host/--domain 模拟）。
  *  退出码：0 = 有效 / 1 = 无效（便于部署脚本串联：`verify ... && 重启` 才继续上线动作）。
  *  零第三方依赖（process.argv 手动解析，风格对齐 scripts/issue-license.js）。
  */
 const fs = require('fs');
 const path = require('path');
-const { EDITIONS, resolveKeyring, verifySignature, reasonDescription, publicKeyFromHex, localDateStr } = require('../src-server/lib/edition');
+const { EDITIONS, GRACE_DAYS, resolveKeyring, verifySignature, reasonDescription, publicKeyFromHex, localDateStr, verifyBind, upgradeAllowedFor } = require('../src-server/lib/edition');
 
 // argv 手动解析：--key value 成对出现（value 不以 -- 开头）；裸开关按 true 收集（照抄 scripts/issue-license.js）
 function parseArgs(argv) {
@@ -56,9 +50,11 @@ function resolveVerifyKeys() {
 }
 const ring = resolveVerifyKeys();
 
-// ---- 独立验证（与 lib/edition.js loadLicense 同判定序：存在性 → 公钥 → JSON → 验签 → 档位 → 字段形态 → 到期）----
+// ---- 独立验证（与 lib/edition.js loadLicense 同判定序：存在性 → 公钥 → JSON → 验签 → 档位 → 字段形态 → 绑定 → 到期/宽限）----
 let reason = 'ok';
 let lic = null;
+let grace = false;
+let bindSkipped = [];
 
 if (!fs.existsSync(file)) {
   reason = 'missing';
@@ -73,7 +69,22 @@ if (!fs.existsSync(file)) {
     else if (typeof lic.customer !== 'string' || !lic.customer.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(String(lic.expires_at || '')) || !/^\d{4}-\d{2}-\d{2}$/.test(String(lic.issued_at || ''))) {
       reason = 'badformat'; lic = null; // 签名有效但字段形态非法（防御：签发端 bug / 手工改字段后重签）
     }
-    else if (String(lic.expires_at) < localDateStr()) { reason = 'expired'; lic = null; } // 到期日当天仍有效（< 今天才算过期）
+    else if (lic.license_type != null && !['perpetual', 'subscription', 'trial'].includes(String(lic.license_type))) { reason = 'badformat'; lic = null; }
+    else if (lic.maintenance_until != null && !/^\d{4}-\d{2}-\d{2}$/.test(String(lic.maintenance_until))) { reason = 'badformat'; lic = null; }
+    else if (lic.bind != null && (!Array.isArray(lic.bind) || lic.bind.some((x) => typeof x !== 'string'))) { reason = 'badformat'; lic = null; }
+    else {
+      const b = verifyBind(lic.bind);
+      bindSkipped = b.skipped || [];
+      if (!b.ok) { reason = 'badbind'; lic = null; }
+      else {
+        const type = lic.license_type ? String(lic.license_type) : 'subscription';
+        if (type !== 'perpetual' && String(lic.expires_at) < localDateStr()) {
+          const graceEnd = localDateStr(new Date(Date.parse(String(lic.expires_at) + 'T00:00:00Z') + GRACE_DAYS * 86400000));
+          if (localDateStr() <= graceEnd) grace = true; // 宽限内：仍有效
+          else { reason = 'expired'; lic = null; }
+        }
+      }
+    }
   } catch { reason = 'badjson'; lic = null; }
 }
 
@@ -87,7 +98,22 @@ if (lic) {
   // 剩余天数：纯日期差（今天 0 天 → 「剩余 0 天」即今天到期）——算式同 lib/edition.js
   const daysLeft = Math.round((Date.parse(lic.expires_at) - Date.parse(localDateStr() + 'T00:00:00Z')) / 86400000);
   const kidDesc = typeof lic.kid === 'string' && lic.kid ? lic.kid : '（无 kid，全表遍历验签）';
-  console.log(`✅ ${EDITIONS[lic.edition].name}，客户 ${lic.customer}，到期 ${lic.expires_at}，剩余 ${daysLeft} 天，kid：${kidDesc}`);
+  const type = lic.license_type || 'subscription';
+  const typeLabel = { perpetual: '买断（永久）', subscription: '包周期订阅', trial: '试用' }[type] || type;
+  let validDesc;
+  if (type === 'perpetual') {
+    const up = upgradeAllowedFor(lic);
+    validDesc = `永久有效${lic.maintenance_until ? `，维保至 ${lic.maintenance_until}（升级资格：${up ? '有' : '无（需续维保）'}）` : '，未限制升级'}`;
+  } else if (grace) {
+    validDesc = `已到期（${lic.expires_at}），处于 14 天宽限期，请尽快续费`;
+  } else {
+    validDesc = `到期 ${lic.expires_at}，剩余 ${daysLeft} 天`;
+  }
+  const extras = [];
+  if (Array.isArray(lic.bind) && lic.bind.length) extras.push(`绑定：${lic.bind.join('、')}`);
+  if (lic.limits && typeof lic.limits === 'object') extras.push(`限额：${Object.entries(lic.limits).map(([k, v]) => `${k}=${v}`).join(',')}`);
+  if (bindSkipped.length) extras.push(`跳过的绑定项（本机未配置域名）：${bindSkipped.join('、')}`);
+  console.log(`✅ ${EDITIONS[lic.edition].name}·${typeLabel}，客户 ${lic.customer}，${validDesc}，kid：${kidDesc}${extras.length ? '｜' + extras.join('｜') : ''}`);
   process.exit(0);
 } else {
   console.error(`❌ License 无效（部署将降级为社区版）——降级原因：${reasonDescription(reason)}`);

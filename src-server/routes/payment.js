@@ -40,6 +40,7 @@ router.post('/orders', (req, res) => {
   const r = payment.createOrder({
     tenantId: tid, type: b.type || 'subscribe', planKey: b.plan_key,
     amount: b.amount, channel: b.channel, subject: b.subject, operator: req.user.username,
+    billingCycle: b.billing_cycle === 'yearly' ? 'yearly' : 'monthly', // V3 包周期：月付/年付
   });
   if (!r.ok) return res.json({ code: 400, msg: r.msg });
   res.json({ code: 0, data: r.order });
