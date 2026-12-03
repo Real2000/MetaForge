@@ -209,7 +209,25 @@ async function route() {  const hash = location.hash || '#/home';
   const path = hash.slice(1).split('?')[0];
   const segs = path.split('/').filter(Boolean);
   const base = '/' + segs.slice(0, segs[0] === 'admin' ? 2 : 1).join('/');
-  const conf = routes[base] || routes['/home'];
+  const conf = routes[base];
+
+  // UX-02（2026-12-03）：未注册路由不再静默回首页——给明确的 404 反馈 + 自动归还。
+  // 覆盖场景：手输错链接、已下线功能的旧书签/旧深链（如 #/creation、#/admin/eval——2026-12-03 瘦身下线）。
+  if (!conf) {
+    if (currentDestroy) { try { currentDestroy(); } catch { } currentDestroy = null; }
+    const app = document.getElementById('app');
+    app.innerHTML = `<div class="layout-front" style="min-height:100vh;display:flex;align-items:center;justify-content:center">
+      <div class="card" style="max-width:420px;padding:36px;text-align:center">
+        <div style="font-size:44px">🧭</div>
+        <h2 style="margin:12px 0 6px">${t('页面不存在')}</h2>
+        <div style="color:var(--text-3);font-size:13.5px">${t('要找的页面不存在或已下线，3 秒后返回首页…')}</div>
+        <div style="margin-top:16px"><a class="btn primary" href="#/home">${t('立即返回')}</a></div>
+      </div>
+    </div>`;
+    clearTimeout(window.__nf404Timer);
+    window.__nf404Timer = setTimeout(() => { location.hash = '#/home'; }, 3000);
+    return;
+  }
 
   // P3-2 融合（2026-11-06）：路由重定向（旧链接/书签兼容——如 #/skills → #/skills-market）
   if (conf.redirect) { location.hash = '#' + conf.redirect; return; }

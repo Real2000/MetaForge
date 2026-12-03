@@ -827,6 +827,38 @@ function t(name, fn) {
       assert.ok(/方言审计门禁通过/.test(out), '审计工具应通过门禁：' + out.slice(-200));
       assert.ok(/未登记 warning = 0/.test(out), '未登记 warning 应为 0（已登记项均有替代）');
       assert.ok(/downgrades（已确认降级，非阻塞）/.test(out), '降级清单应单独报告（FTS5/vec0 跳过登记）');
+      // TECH-01（2026-12-03）：JSON 函数族守卫在位（wf-templates json_each 云端 PG 暴露的防回归）
+      assert.ok(/JSON 函数族方言守卫（TECH-01）：0 违规/.test(out), 'JSON 函数族守卫应通过且输出在案');
+    });
+
+    await t('TECH-01：wf-templates JSON 节点计数方言分支——sqlite json_each ↔ jsonb_array_length 双轨可判', async () => {
+      // 云端 PG 500 复盘（2026-12-03 QA）：json_each 为 sqlite 专属表函数，PG 无之。守卫三点：
+      // ① 源码含方言分支（currentDialect 判定 + 两个分支表达式）；② sqlite 路由实跑列表正常；
+      // ③ 分支表达式逐字锚定（防静默退化回单一 json_each）
+      const src = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'routes', 'wf-templates.js'), 'utf8');
+      assert.ok(/const \{ currentDialect \} = require\('\.\.\/lib\/upsert'\)/.test(src), '应复用 upsert 权威方言判定（XC-2 同源）');
+      assert.ok(/json_each\(workflow, '\$\.nodes'\)/.test(src), 'sqlite 分支应保留 json_each');
+      assert.ok(/jsonb_array_length\(COALESCE\(workflow::jsonb -> 'nodes'/.test(src), 'PG/kingbase 分支应为 jsonb_array_length（COALESCE 防空）');
+      // 路由级实跑（sqlite 实库）：列表接口 200 且 nodes_count 数值合法
+      const express = require('express');
+      const wftRouter = require('../src-server/routes/wf-templates');
+      const { sign } = require('../src-server/lib/auth');
+      if (!db.prepare("SELECT id FROM users WHERE username='wftu1'").get()) {
+        db.prepare("INSERT INTO users (username,password,nickname,role,status,must_change_pwd,created_at) VALUES ('wftu1','x','W','user',1,0,datetime('now','localtime'))").run();
+      }
+      const tokW = sign({ uid: db.prepare("SELECT id FROM users WHERE username='wftu1'").get().id, exp: Date.now() + 3600000 });
+      const app = express(); app.use(express.json()); app.use('/api/wf-templates', wftRouter);
+      let server;
+      try {
+        await new Promise(r => { server = app.listen(0, '127.0.0.1', r); });
+        const j = await (await fetch(`http://127.0.0.1:${server.address().port}/api/wf-templates`, { headers: { authorization: 'Bearer ' + tokW } })).json();
+        assert.strictEqual(j.code, 0, '列表应正常：' + JSON.stringify(j).slice(0, 120));
+        assert.ok(Array.isArray(j.data) && j.data.length >= 1, '至少 1 个内置模板');
+        assert.ok(j.data.every(x => Number.isInteger(x.nodes_count) && x.nodes_count >= 0), 'nodes_count 应为非负整数（json_each sqlite 路径）：' + JSON.stringify(j.data.map(x => x.nodes_count)));
+      } finally {
+        if (server) await new Promise(r => server.close(r));
+        db.prepare("DELETE FROM users WHERE username='wftu1'").run();
+      }
     });
   }
 

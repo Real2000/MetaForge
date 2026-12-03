@@ -47,6 +47,10 @@ const EN = {
   '使用分析': 'Insights',
   '账单与发票': 'Billing & Invoices',
   '帮助中心': 'Help Center',
+  // UX-02（2026-12-03）：未注册路由 404 提示
+  '页面不存在': 'Page not found',
+  '要找的页面不存在或已下线，3 秒后返回首页…': 'The page you requested does not exist or has been removed. Back to home in 3s…',
+  '立即返回': 'Back now',
   '数据看板': 'Dashboard',
   '智能体管理': 'Agent Management',
   '用户管理': 'User Management',

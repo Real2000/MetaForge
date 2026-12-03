@@ -173,6 +173,26 @@ function main() {
     console.log(`  ${ok ? '✓ 已登记替代' : '✗ 未登记'} ${sig}（×${e.count}，样本 ${e.samples.join(' ')}）${ok ? `：${ok}` : ''}`);
   }
 
+  // ---- TECH-01（2026-12-03）：SQLite 专属 JSON 函数族裸文本守卫 ----
+  // 背景：wf-templates 的 json_each 云端 PG 暴露（方言差异第四类）。词法提取器只抓 dal/db.exec
+  // 第一实参，JS 三元分支里的 sqlite 分支串不可见——这里做全文件裸文本扫描兜底：
+  // 出现表函数/写函数族且该文件无「currentDialect 方言分支」标记即失败（修复范式见 wf-templates.js）。
+  const JSON_FN = /\b(json_each|json_tree|json_group_array|json_quote|json_patch|json_insert|json_set|json_remove)\s*\(/;
+  const jsonViolations = [];
+  for (const f of files) {
+    const rel = path.relative(ROOT, f).split(path.sep).join('/');
+    const text = fs.readFileSync(f, 'utf8');
+    if (JSON_FN.test(text) && !/\bcurrentDialect\s*\(/.test(text)) jsonViolations.push(rel);
+  }
+  if (jsonViolations.length) {
+    console.error('\n==== JSON 函数族方言守卫失败（TECH-01）====');
+    console.error('以下文件使用了 sqlite 专属 JSON 函数但没有 currentDialect() 方言分支：');
+    for (const v of jsonViolations) console.error(`  ✗ ${v}`);
+    console.error('修复范式：按 wf-templates.js 三分支写法（sqlite json_* ↔ PG/kingbase jsonb_*，2026-12-03 提交 31344d0）。');
+    process.exit(1);
+  }
+  console.log('JSON 函数族方言守卫（TECH-01）：0 违规');
+
   if (unregistered.length) {
     console.error(`\n==== 方言审计门禁失败：${unregistered.length} 项 warning 未登记替代方案 ====`);
     console.error('请在 scripts/dialect-baseline.json 的 alternatives 补充替代说明（或修复该构造后重跑）。');
