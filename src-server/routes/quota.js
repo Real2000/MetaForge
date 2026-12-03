@@ -49,7 +49,7 @@ router.get('/report', adminOnly, (req, res) => {
   // 近 14 天用量趋势（按 messages.tokens 聚合；多租户下按租户收敛）
   const tf = tid == null ? '' : ' AND m.tenant_id=?';
   const trend = dal.q(`
-    SELECT substr(m.created_at, 1, 10) day, SUM(m.tokens) tokens
+    SELECT substr(m.created_at, 1, 10) AS day, SUM(m.tokens) tokens
     FROM messages m
     WHERE m.created_at >= datetime('now', '-14 day', 'localtime')${tf}
     GROUP BY day ORDER BY day`, [...(tid == null ? [] : [tid])]);
