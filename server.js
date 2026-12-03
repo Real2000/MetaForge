@@ -261,7 +261,6 @@ apiVersion.mountApi(app, 'voice-providers', require('./src-server/routes/voice-p
 // P2-18 浏览器自动化（2026-11-13）
 apiVersion.mountApi(app, 'browser', require('./src-server/routes/browser'));
 // D1-3 创作资产 V1（2026-11-20）：项目/素材库/分镜三件套
-apiVersion.mountApi(app, 'creation', require('./src-server/routes/creation'));
 // D3-1 3D 与数字人 V1（2026-11-21）：3D 资产生成/导出 + 数字人合规评估
 apiVersion.mountApi(app, 'model3d', require('./src-server/routes/model3d'));
 // D3-2 经验自进化 V1（2026-11-21）：专家×任务类型可靠度聚合 + 编排优选 + 自进化验收指标
@@ -269,7 +268,6 @@ apiVersion.mountApi(app, 'experience', require('./src-server/routes/experience')
 // D3-4 评测体系 V1（2026-11-21）：发布基线（成功率/步数/干预率）+ SWE-bench-lite 接入
 apiVersion.mountApi(app, 'eval', require('./src-server/routes/eval'));
 // D2-1 代码索引与仓库语义检索（2026-11-21）：只读检索 + 补丁 propose/apply/rollback
-apiVersion.mountApi(app, 'code', require('./src-server/routes/code'));
 // P3 MCP Server（2026-10-22 ⑤）：已发布智能体暴露为 MCP 工具（Streamable HTTP + Bearer 令牌；管理端 /api[/v1]/mcp-server）
 // 注：/mcp 为对外 MCP 协议入口（非 /api 内部契约），保持原路径单挂载。
 app.use('/mcp', require('./src-server/routes/mcp-server'));

@@ -60,7 +60,7 @@ export async function render(box) {
 
   function renderTasks(rows) {
     const el = box.querySelector('#m3Tasks');
-    if (!rows.length) { el.innerHTML = `<div style="padding:14px;text-align:center;color:var(--text-3);font-size:13px">${t('暂无 3D 生成任务——到「创作资产」项目中点「生成 3D 资产」体验')}</div>`; return; }
+    if (!rows.length) { el.innerHTML = `<div style="padding:14px;text-align:center;color:var(--text-3);font-size:13px">${t('暂无 3D 生成任务')}</div>`; return; }
     const TAG = { success: 'green', failed: 'red', running: 'orange', queued: 'gray' };
     el.innerHTML = `<table class="table"><thead><tr><th>${t('时间')}</th><th>${t('用户')}</th><th>${t('提示词')}</th><th>${t('格式')}</th><th>${t('通道')}</th><th>${t('状态')}</th><th>${t('耗时')}</th><th></th></tr></thead><tbody>${rows.map(r => `
       <tr><td style="font-size:12px;color:var(--text-3)">${esc(r.created_at || '')}</td>
