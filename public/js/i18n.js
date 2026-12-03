@@ -42,6 +42,11 @@ const EN = {
   '还没有已发布的智能体专家': 'No published expert agents yet',
   '已指定专家': 'Expert set',
   '我的模型': 'My Models',
+  // 平台大模型展示区（2026-12-03）：我的模型页顶「平台大模型」区块
+  '平台大模型': 'Platform Models',
+  '管理员在后台接入的模型，此处实时同步展示（含默认 ⭐）': 'Platform models configured by admin sync here in real time (⭐ = default)',
+  '去对话页选用 →': 'Use in Chat →',
+  '向量检索': 'Embedding',
   '知识库': 'Knowledge',
   '任务管理': 'Tasks',
   '使用分析': 'Insights',

@@ -5,6 +5,10 @@
  *  P3-2 工具市场扩展（2026-11-06）：同页新增「工具 API Key」区块——
  *  为需要鉴权的内置工具（天气查询/文本翻译）登记自己的 Key，加密落盘掩码回显，
  *  未配置时工具走免费公共源兑底，企业内开箱即用。
+ *  平台大模型展示（2026-12-03）：页顶新增「平台大模型」区块——管理员在后台
+ *  接入的模型（providers 表）实时同步展示（读 /chat/models，下同对话下拉同源），
+ *  按用途分组标注。用户两次在此页找平台模型扑空，暴露「个人模型源页」语义
+ *  误导问题——在该页直接可见平台模型，消除入口困惑；选用仍去对话页下拉。
  */
 import { api } from '../api.js';
 import { esc, toast, modal, confirmBox } from '../ui.js';
@@ -31,6 +35,14 @@ export async function render(el) {
     <h2>${t('我的模型')}</h2>
     <div class="desc">${t('接入你自己的 OpenAI 兼容模型服务（个人网关、第三方中转等）——对话下拉即可选用，同名模型优先走你的自有渠道；也可为联网工具配置自己的 API Key。Key 仅本人可见，与平台供应商完全隔离。')}</div>
   </div>
+  <div id="pmSection" style="display:none">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px">
+      <h3 style="font-size:16px;margin:0">🤖 ${t('平台大模型')}</h3>
+      <span style="font-size:12px;color:var(--text-3)">${t('管理员在后台接入的模型，此处实时同步展示（含默认 ⭐）')}</span>
+      <button class="btn sm" id="pmGoChat" style="margin-left:auto">${t('去对话页选用 →')}</button>
+    </div>
+    <div id="pmGrid"></div>
+  </div>
   <div class="card" style="padding:14px 18px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
     <div style="font-size:12px;color:var(--text-3)">${t('🔒 Key 加密存储于本平台数据库，仅本人可用 · 每人最多 10 个模型源 · 接入后在「对话」下拉中选择使用')}</div>
     <button class="btn primary" id="addBtn">${t('＋ 接入模型源')}</button>
@@ -45,6 +57,44 @@ export async function render(el) {
   <div class="um-grid" id="tkGrid"></div>`;
 
   const grid = el.querySelector('#grid');
+
+  /** 平台大模型分组渲染：与对话页下拉同源（/chat/models 的 platform 条目），
+   *  分组顺序按使用频率（chat 最常用），未登录/无模型/接口异常时整块隐藏——
+   *  展示区不阻塞下方个人模型源管理（主功能降级不受影响） */
+  const PM_GROUPS = [
+    ['chat', '💬', t('对话'), 'blue'],
+    ['image', '🎨', t('生图'), 'green'],
+    ['video', '🎬', t('视频'), 'purple'],
+    ['tts', '🎙️', t('语音'), 'orange'],
+    ['embedding', '📊', t('向量检索'), 'gray'],
+  ];
+
+  function renderPlatformModels(models) {
+    if (!Array.isArray(models) || !models.length) return;
+    const buckets = {};
+    models.forEach(m => { (buckets[m.type] = buckets[m.type] || []).push(m); });
+    // ⭐ 语义与对话页下拉对齐（chat-component：pool.find(is_default)）：后端把供应商级
+    // is_default 下放到该供应商每个模型，此处只标列表顺序的第一个，避免全量打星
+    const defName = (models.find(m => m.is_default) || {}).name;
+    const html = PM_GROUPS
+      .filter(([k]) => buckets[k] && buckets[k].length)
+      .map(([k, ic, label, tagCls]) => `
+        <div class="card" style="padding:12px 16px;margin-bottom:10px">
+          <div style="font-size:13px;font-weight:600;margin-bottom:8px">${ic} ${label} <span class="tag ${tagCls}">${buckets[k].length}</span></div>
+          <div class="um-models">${buckets[k].map(m => `<span class="tag" style="font-size:12px;${m.name === defName ? 'border-color:#2452e4;color:#2452e4;font-weight:600' : ''}">${m.name === defName ? '⭐ ' : ''}${esc(m.name)}</span>`).join('')}</div>
+        </div>`).join('');
+    if (!html) return;
+    el.querySelector('#pmGrid').innerHTML = html;
+    el.querySelector('#pmGoChat').onclick = () => { location.hash = '#/chat'; };
+    el.querySelector('#pmSection').style.display = '';
+  }
+
+  async function reloadPlatform() {
+    try {
+      const j = await api('/chat/models');
+      renderPlatformModels((j.data || []).filter(m => m.source === 'platform'));
+    } catch { /* 后台暂未接入或接口异常：展示区保持隐藏，不影响个人模型源管理 */ }
+  }
 
   function openForm(row) {
     const isNew = !row;
@@ -252,6 +302,5 @@ export async function render(el) {
 
   el.querySelector('#addBtn').onclick = () => openForm(null); // 修复（2026-12-03）：该绑定在 i18n 重构中丢失导致「接入模型源」按钮无响应
   el.querySelector('#tkAddBtn').onclick = () => openTkForm(null);
-  await reload();
-  await reloadTk();
+  await Promise.all([reload(), reloadTk(), reloadPlatform()]);
 }

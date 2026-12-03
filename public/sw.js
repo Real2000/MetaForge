@@ -11,7 +11,7 @@
  *   （即任何会被 STATIC_CACHE 缓存的资源变更），发版前必须 bump SW_VERSION，否则用户端拿旧缓存。
  * 提交前自检：git diff --name-only HEAD~1 | grep -E '^public/(js|css|vendor|sw\.js|index\.html)' 命中则必须改本常量。
  */
-const SW_VERSION = 'm3-v2'; // 2026-12-03 bump2：UX-02 路由 404 提示页（app.js/i18n.js 变更，静态资源须 bump）
+const SW_VERSION = 'm4-v1'; // 2026-12-03 bump：我的模型页新增「平台大模型」区块（models.js/i18n.js 变更，静态资源须 bump）
 const STATIC_CACHE = `ap-static-${SW_VERSION}`;
 const NEVER_CACHE = [/^\/api\//, /\/sse/, /\/stream/, /\/files\/download/, /\?[^\s]*download/];
 
