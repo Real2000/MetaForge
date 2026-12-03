@@ -250,6 +250,7 @@ export async function render(el) {
     renderTkGrid();
   }
 
+  el.querySelector('#addBtn').onclick = () => openForm(null); // 修复（2026-12-03）：该绑定在 i18n 重构中丢失导致「接入模型源」按钮无响应
   el.querySelector('#tkAddBtn').onclick = () => openTkForm(null);
   await reload();
   await reloadTk();
