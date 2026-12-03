@@ -228,7 +228,7 @@ function digestMemories() {
       JOIN messages m ON m.session_id = s.id
       JOIN agents a ON a.id = s.agent_id AND a.long_memory = 1
       WHERE m.created_at >= datetime('now','-1 day') AND m.role = 'user'
-      GROUP BY s.id, a.tenant_id HAVING COUNT(m.id) >= 5
+      GROUP BY s.id, s.username, s.agent_id, a.tenant_id HAVING COUNT(m.id) >= 5
     `);
     if (!rows.length) return { ok: true, skipped: true, msg: '今日无待摘要会话' };
     const seen = new Set();

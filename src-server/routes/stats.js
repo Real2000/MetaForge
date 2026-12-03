@@ -65,17 +65,18 @@ router.get('/dashboard', (req, res) => {
   const agentGrowth = agentGrowthSeries(days);
 
   // TOP10
+  // PG 严格模式：非聚合列 a.name 补进 GROUP BY（SQLite 宽松故历史遗漏；dashboard TOP10 三处同款）
   const topChat = dal.q(`
     SELECT a.name, COUNT(m.id) c FROM messages m
     JOIN sessions s ON s.id=m.session_id JOIN agents a ON a.id=s.agent_id
-    WHERE m.role='user' GROUP BY a.id ORDER BY c DESC LIMIT 10`);
+    WHERE m.role='user' GROUP BY a.id, a.name ORDER BY c DESC LIMIT 10`);
   const topUsers = dal.q(`
     SELECT a.name, COUNT(DISTINCT s.username) c FROM sessions s
-    JOIN agents a ON a.id=s.agent_id GROUP BY a.id ORDER BY c DESC LIMIT 10`);
+    JOIN agents a ON a.id=s.agent_id GROUP BY a.id, a.name ORDER BY c DESC LIMIT 10`);
   const topTokens = dal.q(`
     SELECT a.name, COALESCE(SUM(m.tokens),0) c FROM messages m
     JOIN sessions s ON s.id=m.session_id JOIN agents a ON a.id=s.agent_id
-    GROUP BY a.id ORDER BY c DESC LIMIT 10`);
+    GROUP BY a.id, a.name ORDER BY c DESC LIMIT 10`);
 
   res.json({
     code: 0,

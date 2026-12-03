@@ -54,12 +54,13 @@ router.get('/report', adminOnly, (req, res) => {
     WHERE m.created_at >= datetime('now', '-14 day', 'localtime')${tf}
     GROUP BY day ORDER BY day`, [...(tid == null ? [] : [tid])]);
   // 按智能体用量 TOP10（近 30 天）
+  // PG 严格模式：非聚合列 a.name 必须进 GROUP BY（SQLite 宽松放行，sqlite→PG 方言差异第三类）
   const af = tid == null ? '' : ' AND ct.tenant_id=?';
   const byAgent = dal.q(`
-    SELECT a.name agent_name, SUM(ct.tokens) tokens, COUNT(*) calls
+    SELECT ct.agent_id, a.name AS agent_name, SUM(ct.tokens) tokens, COUNT(*) calls
     FROM chat_traces ct LEFT JOIN agents a ON a.id = ct.agent_id
     WHERE ct.created_at >= datetime('now', '-30 day', 'localtime')${af}
-    GROUP BY ct.agent_id ORDER BY tokens DESC LIMIT 10`, [...(tid == null ? [] : [tid])]);
+    GROUP BY ct.agent_id, a.name ORDER BY tokens DESC LIMIT 10`, [...(tid == null ? [] : [tid])]);
   // 按模型/供应商用量 TOP10（近 30 天，chat_traces.model + 网关侧不可得供应商时降级为模型名）
   const byModel = dal.q(`
     SELECT model, SUM(tokens) tokens, COUNT(*) calls
