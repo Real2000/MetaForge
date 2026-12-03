@@ -9288,7 +9288,8 @@ print('PY_OK')
     await t('D1-3: 前端页面与路由接入就位（创作资产页 + 导航入口）', () => {
       const app = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'app.js'), 'utf8');
       assert.ok(app.includes("'/creation'") && app.includes("front/creation.js"), 'app.js 应注册 /creation 路由');
-      assert.ok(app.includes("#/creation"), '导航应含创作资产入口');
+      // 2026-12-03 需求变更：「创作资产/代码检索」菜单入口按用户要求移除（路由与后端保留，深链可达）
+      assert.ok(!app.includes("label: '创作资产'") && !app.includes("label: '代码检索'"), '导航菜单不应再含创作资产/代码检索入口（2026-12-03 移除）');
       const pg = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'front', 'creation.js'), 'utf8');
       assert.ok(pg.includes('/creation/projects') && pg.includes('/creation/shots'), '页面应调用创作资产接口');
     });

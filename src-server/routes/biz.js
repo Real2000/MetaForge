@@ -73,7 +73,7 @@ router.put('/leads/:id', auth, adminOnly, (req, res) => {
 router.get('/billing', auth, (req, res) => {
   // 近 6 个月按月聚合（messages join sessions 归属本人）
   const months = dal.q(`
-    SELECT substr(m.created_at,1,7) month, COUNT(*) msgs, COALESCE(SUM(m.tokens),0) tokens
+    SELECT substr(m.created_at,1,7) AS month, COUNT(*) msgs, COALESCE(SUM(m.tokens),0) tokens
     FROM messages m JOIN sessions s ON s.id=m.session_id
     WHERE s.username=? AND m.created_at >= datetime('now','-6 month','localtime')
     GROUP BY month ORDER BY month DESC`, [req.user.username]);

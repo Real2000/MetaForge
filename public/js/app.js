@@ -67,8 +67,8 @@ const frontNav = [
   { href: '#/skills-market', ic: '🛒', label: '技能市场' }, // P3-2 融合：原「技能」「技能市场」两入口合为一（技能 CRUD 在市场页技能资产 tab）
   { href: '#/models', ic: '🧩', label: '我的模型' },
   { href: '#/knowledge', ic: '📚', label: '知识库' },
-  { href: '#/creation', ic: '🎨', label: '创作资产' }, // D1-3
-  { href: '#/code', ic: '🔎', label: '代码检索' }, // D2-1
+  // 「创作资产」（D1-3）与「代码检索」（D2-1）菜单入口按用户要求移除（2026-12-03）——
+  // 路由与后端能力保留（深链可达、数据无损），恢复时把对应行加回 frontNav 即可
   { href: '#/connectors', ic: '🔌', label: '连接器广场' }, // D2-4
   { href: '#/tasks', ic: '⏰', label: '任务管理' },
   { href: '#/devices', ic: '🖥️', label: '我的设备' },
