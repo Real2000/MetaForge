@@ -12,7 +12,7 @@
  *  - 自进化验收指标：evolutionStats（同类型「首跑成功率」vs「复跑成功率」差值 ≥ 15pp）
  *  - 编排提示构造：experienceHint（给编排器一段「各专家历史可靠度」参考文本）
  *
- * 设计原则：与 orchestrator.js 一致——纯逻辑 + 可注入数据，供 routes/experience.js（HTTP）、
+ * 设计原则：与 orchestrator.js 一致——纯逻辑 + 可注入数据，供 chat.js（执行链经验累计）
  * chat.js 编排链路（D1-2）复用，也被 test/smoke.js 直接单测（不触碰真实模型/网络）。
  */
 

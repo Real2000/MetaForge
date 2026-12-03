@@ -27,9 +27,190 @@ const { resolveKbFilter } = require('../lib/kb-metadata');
 // D1-2 专家团式并行编排：任务图校验/分层/并发执行/单节点重跑（纯逻辑，可测试）
 const orchestrator = require('../lib/orchestrator');
 const { validateTaskGraph, runTaskGraph } = orchestrator;
-// D3-2 经验自进化：专家×任务类型可靠度聚合 + 编排优选（纯逻辑；记录回写复用 experience 路由的 recordRun）
+// D3-2 经验自进化：专家×任务类型可靠度聚合 + 编排优选（纯逻辑）。管理页已下线（2026-12-03），
+// 记录回写 recordRun 内联于此（原 routes/experience 随管理页删除，编译链路经验回写保留）
 const experience = require('../lib/experience');
-const experienceRoutes = require('./experience');
+
+/** 编排节点结果回写经验台账（agent_experience，按 agent×任务类型聚合；失败不阻断编排链路） */
+function recordRun({ agent_id, task_type, task_text, success, duration_ms }) {
+  const agentId = Number(agent_id);
+  if (!Number.isFinite(agentId) || agentId <= 0) return { err: 'agent_id 非法' };
+  const type = task_type || experience.classifyTask(task_text || '');
+  const ok = !!success;
+  const dur = Number(duration_ms) || 0;
+  const prev = dal.getq('SELECT * FROM agent_experience WHERE agent_id=? AND task_type=?', [agentId, type]) || {};
+  const next = experience.applyRun(prev, { success: ok, durationMs: dur });
+  if (prev.id) {
+    dal.runq(`UPDATE agent_experience SET runs=?,success=?,failed=?,first_runs=?,first_success=?,repeat_runs=?,repeat_success=?,total_duration_ms=?,last_status=?,last_at=?,updated_at=? WHERE id=?`, [next.runs, next.success, next.failed, next.first_runs, next.first_success, next.repeat_runs, next.repeat_success, next.total_duration_ms, ok ? 'success' : 'failed', now(), now(), prev.id]);
+  } else {
+    dal.runq(`INSERT INTO agent_experience (agent_id,task_type,runs,success,failed,first_runs,first_success,repeat_runs,repeat_success,total_duration_ms,last_status,last_at,updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`, [agentId, type, next.runs, next.success, next.failed, next.first_runs, next.first_success, next.repeat_runs, next.repeat_success, next.total_duration_ms, ok ? 'success' : 'failed', now(), now()]);
+  }
+  const row = dal.getq('SELECT * FROM agent_experience WHERE agent_id=? AND task_type=?', [agentId, type]);
+  return { data: { ...experience.normalizeRecord(row), isFirst: (Number(prev.runs) || 0) === 0 } };
+}
+
+
+/** 子智能体编排（主智能体作为编排器，把子智能体注册为 function calling 工具路由执行）
+ *  每个子智能体注册为 agent_call_{slug}，参数 {task}；执行时载入子智能体配置（提示词/模型/知识库）一次性调用 */
+function buildChildTools(childIds) {
+  let ids = [];
+  try { ids = JSON.parse(childIds || '[]'); } catch { }
+  if (!ids.length) return [];
+  // P3 修复（2026-10-22）：补 tools/mcp_servers 列——子智能体编排执行时同样启用其挂载的工具
+  // V1.2 #2 2026-10-30：补 kb_metadata_filter 列——子智能体知识库检索同样联动其元数据过滤声明
+  const children = dal.q(`SELECT id,name,description,prompt,model,temperature,top_p,max_reply,kb_id,kb_metadata_filter,tools,mcp_servers FROM agents WHERE id IN (${ids.map(() => '?').join(',')}) AND status='published'`, [...ids]);
+  return children.map(c => ({
+    schema: {
+      type: 'function',
+      function: {
+        name: `agent_call_${c.id}`,
+        description: `调用子智能体「${c.name}」完成任务。${(c.description || '').slice(0, 120)}。适用时把需要它处理的完整任务描述传入 task 参数。`,
+        parameters: {
+          type: 'object',
+          properties: { task: { type: 'string', description: '交给该子智能体执行的完整任务描述（含必要背景）' } },
+          required: ['task'],
+        },
+      },
+    },
+    child: c,
+  }));
+}
+
+/** 执行子智能体：注入其提示词 + 知识库检索；P3 修复（2026-10-22）：子智能体配置了工具/MCP 时
+ *  走 chat() 完整工具循环（真实执行 function calling），而非 chatOnce 纯文本一次性调用（防 LLM 编造工具输出）；无工具时保持原链路
+ *  V1.2 #2 2026-10-30：user 参数——子智能体检索同样按其 kb_metadata_filter 过滤（$user.dept 按发起用户部门解析） */
+async function runChildAgent(child, task, maxReply, user) {
+  let system = child.prompt || '你是「' + child.name + '」，请专业、准确地完成交给你的任务。';
+  if (child.kb_id) {
+    // V1.2 #2：子智能体知识库检索联动元数据过滤（原调用仅 3 参，threshold 0.01 为其原默认值）
+    const hits = await retrieve(task, child.kb_id, 4, 0.01, { metadataFilter: resolveKbFilter(child, user) || undefined });
+    if (hits.length) {
+      system += `\n\n以下是知识库检索到的相关内容，请优先依据这些内容：\n${hits.map((h, i) => `[${i + 1}] ${h.content}`).join('\n')}`;
+    }
+  }
+  const opts = { model: child.model, temperature: child.temperature ?? 0.5, top_p: child.top_p, max_reply: Math.min(child.max_reply || 1024, 2048), agentName: child.name };
+  // P3：子智能体自带工具 → 完整工具循环（工具真实执行）；否则纯文本一次调用
+  let childToolIds = [];
+  try { childToolIds = JSON.parse(child.tools || '[]'); } catch { }
+  const childMcpTools = loadMcpTools(child.mcp_servers || '[]');
+  const schemas = buildTools(childToolIds, childMcpTools, []);
+  if (schemas.length) {
+    const gen = chat([
+      { role: 'system', content: system },
+      { role: 'user', content: String(task || '').slice(0, 4000) },
+    ], {
+      ...opts,
+      tools: schemas,
+      // P5.34b（审查 F1）：子智能体工具执行闸门——与 workflow.runAgent 的 UNATTENDED_DENY 同构。
+      // 此前为 runTool 直调（无确认卡也无 deny），存量含 create_task 的子智能体在 perm=auto 下可静默造任务
+      executeTool: (name, argsJson) => {
+        // D1-1（决策2=A）：放开 local_exec——子智能体可在设备档位+确认卡约束下操作本地设备；仅保留 create_task 禁入
+        if (name === 'create_task') {
+          return `⛔ 工具 ${name} 不允许在子智能体执行上下文中调用——请直接完成当前任务，不要尝试创建新任务。`;
+        }
+        // V1.2 审查加固 2026-10-30：子智能体工具执行同样受元数据过滤约束（kb_search 旁路收口）
+        return runTool(name, argsJson, { kbId: child.kb_id || null, mcpServers: child.mcp_servers || '[]', metadataFilter: resolveKbFilter(child, user) || undefined });
+      },
+    });
+    let full = '';
+    while (true) {
+      const r = await gen.next();
+      if (r.done) { full = r.value.full; break; }
+    }
+    return (full || '').slice(0, 4000);
+  }
+  const r = await chatOnce([
+    { role: 'system', content: system },
+    { role: 'user', content: String(task || '').slice(0, 4000) },
+  ], opts);
+  return (r.full || '').slice(0, 4000);
+}
+
+/** ⑦ 分类器路由（2026-10-22 P3）：routing_mode='classifier' 时先用轻量意图分类直达子智能体，低置信回退主模型 function calling */
+async function classifyIntent(input, agent, childTools) {
+  const list = childTools.map(c => `- agent_${c.child.id}（${c.child.name}）：${(c.child.description || '专业子智能体').slice(0, 80)}`).join('\n');
+  const r = await chatOnce([
+    { role: 'system', content: '你是意图路由分类器。根据用户输入判断应交给哪个子智能体处理。只输出 JSON，不要任何其他文字。' },
+    {
+      role: 'user', content: `可选子智能体：\n${list}\n\n用户输入：${String(input).slice(0, 1000)}\n\n规则：若某个子智能体明显匹配则选它；都不合适、属于通用问题或需要多智能体协作时选 null。\n只输出 JSON：{"agent_id": <数字或null>, "confidence": <0~1小数>, "reason": "<≤30字>"}`,
+    },
+  ], { model: agent.model, temperature: 0.1, max_reply: 200 });
+  const m = /\{[\s\S]*\}/.exec(r.full || '');
+  if (!m) return null;
+  try {
+    const j = JSON.parse(m[0]);
+    const conf = Math.min(1, Math.max(0, +j.confidence || 0));
+    if (j.agent_id == null || conf < 0.6) return null;
+    const c = childTools.find(t => +t.child.id === +j.agent_id);
+    return c ? { child: c.child, confidence: conf, reason: j.reason || '' } : null;
+  } catch { return null; }
+}
+
+/** ⑧ D1-2 专家团编排（2026-11-20）：让编排器产出「任务图 JSON」——节点=子智能体/验证，depends_on 表达依赖 */
+async function planTaskGraph(agent, childTools, userInput, history) {
+  const list = childTools.map(c => `- agent_id=${c.child.id}（${c.child.name}）：${(c.child.description || '专业子智能体').slice(0, 80)}`).join('\n');
+  const hist = (history || []).slice(-4).map(h => `${h.role}: ${String(h.content || '').slice(0, 200)}`).join('\n');
+  // D3-2 经验自进化：按用户任务的归类，给出各候选专家的历史可靠度提示，引导编排器优先高分专家
+  //（读取失败不阻断编排——经验只是"增益"，非"依赖"）
+  let hint = '';
+  try {
+    const taskType = experience.classifyTask(userInput);
+    const agents = childTools.map(c => ({ id: c.child.id, name: c.child.name }));
+    const records = dal.q('SELECT * FROM agent_experience');
+    hint = experience.experienceHint(experience.rankAgents(agents, records, taskType));
+  } catch { /* 经验读取失败不影响编排 */ }
+  const sys = `你是专家团编排器。把用户的复杂任务拆解为「任务图 JSON」，由多个子智能体分工并尽可能并行完成，最后安排一个验证节点验收。
+只输出 JSON，不要任何解释文字，也不要 markdown 代码围栏。
+JSON 结构示例：
+{"nodes":[
+  {"id":"n1","type":"agent","agent_id":<子智能体id>,"task":"交给该子智能体的完整、自包含任务描述","depends_on":[]},
+  {"id":"n2","type":"agent","agent_id":<子智能体id>,"task":"...","depends_on":["n1"]},
+  {"id":"verify","type":"verify","task":"验收：核对上游产出是否完整、正确并满足用户需求，列明问题与建议","depends_on":["n1","n2"]}
+]}
+规则：
+- depends_on 写它依赖的节点 id；无依赖的节点会并行执行，有依赖的等待上游完成。
+- 恰好包含 1 个 type="verify" 的验证节点，且它依赖所有产出节点。
+- 只能使用下方列出的子智能体；不得编造 agent_id。
+- 若下方提供「历史经验参考」，在能力相当的情况下优先选用可靠度更高的子智能体（样本偏少者仅供参考，不要因单次记录就否定某专家）。
+- 节点总数 2~8；任务简单就不要强行拆分。
+- 任务描述要自包含（下游节点会同时收到上游产出）。`;
+  const usr = `可选子智能体：\n${list}\n\n${hint ? hint + '\n\n' : ''}${hist ? '近期对话：\n' + hist + '\n\n' : ''}用户任务：${String(userInput).slice(0, 1500)}`;
+  const r = await chatOnce([
+    { role: 'system', content: sys },
+    { role: 'user', content: usr },
+  ], { model: agent.model, temperature: 0.2, max_reply: 1200, agentName: '任务图编排' });
+  const m = /\{[\s\S]*\}/.exec(r.full || '');
+  if (!m) throw new Error('编排器未返回任务图 JSON');
+  return JSON.parse(m[0]);
+}
+
+/** 验证节点执行器：用主模型对上游产出做验收，输出结论/问题清单/建议 */
+async function runVerifyNode(agent, node, ctx) {
+  const sys = `你是验收官。根据「原始任务」「验收要求」与「上游产出」，逐条核对是否满足要求。输出：① 结论（通过/不通过）② 存在的问题或缺口清单 ③ 可行的改进建议。简洁务实，不要复述原文，不要提及"节点""编排"等内部术语。`;
+  const usr = `原始任务：${String(ctx.input || '').slice(0, 1000)}\n\n验收要求：${node.task || '核对上游产出是否完整、正确、满足用户需求'}\n\n上游产出：\n${ctx.deps || '（无）'}`;
+  const r = await chatOnce([
+    { role: 'system', content: sys },
+    { role: 'user', content: usr },
+  ], { model: agent.model, temperature: 0.2, max_reply: 800, agentName: '验收节点' });
+  return r.full || '';
+}
+
+/** 汇总器：把各节点产出与验证结论整合为对用户的最终答复 */
+async function synthesizeOrchestration(agent, input, runResult, graph) {
+  const parts = graph.nodes.map(n => {
+    const s = runResult.nodes[n.id] || {};
+    return `【${n.id}｜${n.title || n.task?.slice(0, 16) || n.type}】(${s.status || '未知'})\n${s.status === 'done' ? (s.output || '') : (s.error || s.output || '无产出')}`;
+  });
+  const sys = `你是编排汇总器。把各子智能体的产出与验证结论整合为对用户的最终答复：结构清晰、去重、突出结论与可执行建议；验证发现的问题要如实说明。直接输出最终答复，不要提及"节点""编排""子智能体"等内部术语。`;
+  const usr = `用户任务：${String(input).slice(0, 800)}\n\n各环节产出：\n${parts.join('\n\n').slice(0, 6000)}`;
+  const r = await chatOnce([
+    { role: 'system', content: sys },
+    { role: 'user', content: usr },
+  ], { model: agent.model, temperature: 0.4, max_reply: agent.max_reply || 2048, agentName: agent.name });
+  return r.full || '';
+}
+
 
 // P5.25 工具确认等待队列（U0-5 P1 抽到 lib/tool-confirm-registry）：stream 请求注册等待 →
 // 前端 /confirm 与 IM 卡片回调 /card-callback 两条决议路径共用同一份注册表跨请求唤醒
@@ -288,241 +469,6 @@ router.post('/messages/:id/solved', (req, res) => {
   dal.runq('UPDATE messages SET solved=? WHERE id=?', [v ? 1 : 2, m.id]);
   res.json({ code: 0, msg: '感谢你的反馈' });
 });
-
-// 管理端对话质量报表（admin）：差评/未解决消息 + 上下文问题 + 统计
-// #10 LLMOps（2026-10-31）四视图扩展：data 追加 llm（token 成本）/ kb（检索命中率）/ eval（评测得分趋势）
-// 三新块；原有 list/stat 字段与结构保持不变（防破坏现有前端），由 public/js/admin/quality.js 四视图消费。
-// 聚合全部 SQL 下推（stats.js L17 教训：禁止全表读进内存 JS 聚合——SUM/GROUP BY + LIMIT），仅对聚合结果做 ≤14 行空天补齐
-router.get('/quality', adminOnly, (req, res) => {
-  const rows = dal.q(`
-    SELECT m.id, m.session_id, m.content, m.rating, m.solved, m.created_at,
-           s.username, s.agent_id, s.title AS session_title,
-           u.nickname, a.name AS agent_name,
-           (SELECT content FROM messages pm WHERE pm.session_id=m.session_id AND pm.role='user' AND pm.id<m.id ORDER BY pm.id DESC LIMIT 1) AS question
-    FROM messages m
-    JOIN sessions s ON s.id=m.session_id
-    LEFT JOIN users u ON u.username=s.username
-    LEFT JOIN agents a ON a.id=s.agent_id
-    WHERE m.role='assistant' AND (m.rating=-1 OR m.solved=2)
-    ORDER BY m.id DESC LIMIT 200`);
-  const stat = {
-    rated_up: dal.getq("SELECT COUNT(*) c FROM messages WHERE rating=1").c,
-    rated_down: dal.getq("SELECT COUNT(*) c FROM messages WHERE rating=-1").c,
-    solved_yes: dal.getq("SELECT COUNT(*) c FROM messages WHERE solved=1").c,
-    solved_no: dal.getq("SELECT COUNT(*) c FROM messages WHERE solved=2").c,
-  };
-  stat.satisfaction = (stat.rated_up + stat.rated_down) ? Math.round(stat.rated_up / (stat.rated_up + stat.rated_down) * 100) : null;
-  stat.resolve_rate = (stat.solved_yes + stat.solved_no) ? Math.round(stat.solved_yes / (stat.solved_yes + stat.solved_no) * 100) : null;
-
-  // ---------- #10 LLMOps：llm 块（token 成本） ----------
-  // 近 14 天窗口（Asia/Shanghai，与 now() 落库时区一致）；days 仅用于补齐空天（14 行结果，非全表操作）
-  const days14 = Array.from({ length: 14 }, (_, i) =>
-    new Date(Date.now() - (13 - i) * 86400000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Shanghai' }));
-  const since14 = days14[0] + ' 00:00:00';
-  const dayRows = dal.q(`SELECT substr(created_at,1,10) AS d, COALESCE(SUM(tokens),0) AS tokens, COUNT(*) AS calls
-    FROM chat_traces WHERE created_at >= ? GROUP BY substr(created_at,1,10)`, [since14]);
-  const dayMap = new Map(dayRows.map(r => [r.d, r]));
-  const llm = {
-    // 按天（空天补 0，保证前端 14 天柱状连续）
-    tokens_by_day: days14.map(d => ({ day: d, tokens: dayMap.get(d)?.tokens || 0, calls: dayMap.get(d)?.calls || 0 })),
-    // 按模型 TOP10（空 model 归「未知」）
-    tokens_by_model: dal.q(`SELECT CASE WHEN model IS NULL OR model='' THEN '未知' ELSE model END AS model,
-      COALESCE(SUM(tokens),0) AS tokens, COUNT(*) AS calls
-      FROM chat_traces GROUP BY model ORDER BY tokens DESC LIMIT 10`),
-    // 按智能体 TOP10（agent 已删显示「已删除」；agent_id 为 NULL = 首页助手直连对话）
-    tokens_by_agent: dal.q(`SELECT CASE WHEN t.agent_id IS NULL THEN '首页助手' ELSE COALESCE(a.name,'已删除') END AS agent_name,
-      COALESCE(SUM(t.tokens),0) AS tokens, COUNT(*) AS calls
-      FROM chat_traces t LEFT JOIN agents a ON a.id=t.agent_id
-      GROUP BY t.agent_id ORDER BY tokens DESC LIMIT 10`),
-  };
-
-  // ---------- #10 LLMOps：kb 块（检索命中率） ----------
-  // 口径说明：chat_traces 未记录检索时刻 agent 是否挂库（kb_id 不落 trace，历史对话无法精确回放当时配置），
-  // 采用「JOIN agents 当前配置」近似——分母 = agent 当前仍挂知识库（agents.kb_id 非空）的全部对话 trace；
-  // agent 已删除或已解绑知识库的历史对话不计入分母（挂库总量低估，命中率在口径内精确）。
-  // 命中定义 = kb_hits 为非空 JSON 数组（写入端 JSON.stringify(kbHits)：未命中/外部链路固定写 '[]'，
-  // 正常不会产生 NULL/''，SQL 仍防御性排除）。「挂库未命中」在分母内、「历史未挂库」已排除——
-  // 本表内可区分的边界即止于此，无法区分的部分不计入（宁少勿错）。
-  const kbRow = dal.getq(`SELECT COUNT(*) AS total,
-    COALESCE(SUM(CASE WHEN t.kb_hits IS NOT NULL AND t.kb_hits != '' AND t.kb_hits != '[]' THEN 1 ELSE 0 END),0) AS hit
-    FROM chat_traces t JOIN agents a ON a.id=t.agent_id
-    WHERE a.kb_id IS NOT NULL AND a.kb_id != ''`);
-  const kb = {
-    hit_rate: kbRow.total ? Math.round(kbRow.hit / kbRow.total * 100) : null, // 无挂库对话时 null（前端显示「—」）
-    hit_count: kbRow.hit,
-    total_with_kb: kbRow.total,
-  };
-
-  // ---------- #10 LLMOps：eval 块（评测得分趋势，V1.3 #6 evaluations 表） ----------
-  // 近 14 天每次重跑的按天平均得分趋势；仅计入 status='done' 的已完结评测（running 时 score 无意义）；
-  // agent 级与知识库级（type='agent'/'kb'）合并统计口径（LLMOps 质量大盘不区分用途）；无数据返回空数组
-  const evalTrend = dal.q(`SELECT substr(created_at,1,10) AS day, ROUND(AVG(score),2) AS avg_score, COUNT(*) AS runs
-    FROM evaluations WHERE created_at >= ? AND status='done'
-    GROUP BY substr(created_at,1,10) ORDER BY day`, [since14]);
-
-  res.json({ code: 0, data: { list: rows, stat, llm, kb, eval: evalTrend } });
-});
-
-/** 子智能体编排（主智能体作为编排器，把子智能体注册为 function calling 工具路由执行）
- *  每个子智能体注册为 agent_call_{slug}，参数 {task}；执行时载入子智能体配置（提示词/模型/知识库）一次性调用 */
-function buildChildTools(childIds) {
-  let ids = [];
-  try { ids = JSON.parse(childIds || '[]'); } catch { }
-  if (!ids.length) return [];
-  // P3 修复（2026-10-22）：补 tools/mcp_servers 列——子智能体编排执行时同样启用其挂载的工具
-  // V1.2 #2 2026-10-30：补 kb_metadata_filter 列——子智能体知识库检索同样联动其元数据过滤声明
-  const children = dal.q(`SELECT id,name,description,prompt,model,temperature,top_p,max_reply,kb_id,kb_metadata_filter,tools,mcp_servers FROM agents WHERE id IN (${ids.map(() => '?').join(',')}) AND status='published'`, [...ids]);
-  return children.map(c => ({
-    schema: {
-      type: 'function',
-      function: {
-        name: `agent_call_${c.id}`,
-        description: `调用子智能体「${c.name}」完成任务。${(c.description || '').slice(0, 120)}。适用时把需要它处理的完整任务描述传入 task 参数。`,
-        parameters: {
-          type: 'object',
-          properties: { task: { type: 'string', description: '交给该子智能体执行的完整任务描述（含必要背景）' } },
-          required: ['task'],
-        },
-      },
-    },
-    child: c,
-  }));
-}
-
-/** 执行子智能体：注入其提示词 + 知识库检索；P3 修复（2026-10-22）：子智能体配置了工具/MCP 时
- *  走 chat() 完整工具循环（真实执行 function calling），而非 chatOnce 纯文本一次性调用（防 LLM 编造工具输出）；无工具时保持原链路
- *  V1.2 #2 2026-10-30：user 参数——子智能体检索同样按其 kb_metadata_filter 过滤（$user.dept 按发起用户部门解析） */
-async function runChildAgent(child, task, maxReply, user) {
-  let system = child.prompt || '你是「' + child.name + '」，请专业、准确地完成交给你的任务。';
-  if (child.kb_id) {
-    // V1.2 #2：子智能体知识库检索联动元数据过滤（原调用仅 3 参，threshold 0.01 为其原默认值）
-    const hits = await retrieve(task, child.kb_id, 4, 0.01, { metadataFilter: resolveKbFilter(child, user) || undefined });
-    if (hits.length) {
-      system += `\n\n以下是知识库检索到的相关内容，请优先依据这些内容：\n${hits.map((h, i) => `[${i + 1}] ${h.content}`).join('\n')}`;
-    }
-  }
-  const opts = { model: child.model, temperature: child.temperature ?? 0.5, top_p: child.top_p, max_reply: Math.min(child.max_reply || 1024, 2048), agentName: child.name };
-  // P3：子智能体自带工具 → 完整工具循环（工具真实执行）；否则纯文本一次调用
-  let childToolIds = [];
-  try { childToolIds = JSON.parse(child.tools || '[]'); } catch { }
-  const childMcpTools = loadMcpTools(child.mcp_servers || '[]');
-  const schemas = buildTools(childToolIds, childMcpTools, []);
-  if (schemas.length) {
-    const gen = chat([
-      { role: 'system', content: system },
-      { role: 'user', content: String(task || '').slice(0, 4000) },
-    ], {
-      ...opts,
-      tools: schemas,
-      // P5.34b（审查 F1）：子智能体工具执行闸门——与 workflow.runAgent 的 UNATTENDED_DENY 同构。
-      // 此前为 runTool 直调（无确认卡也无 deny），存量含 create_task 的子智能体在 perm=auto 下可静默造任务
-      executeTool: (name, argsJson) => {
-        // D1-1（决策2=A）：放开 local_exec——子智能体可在设备档位+确认卡约束下操作本地设备；仅保留 create_task 禁入
-        if (name === 'create_task') {
-          return `⛔ 工具 ${name} 不允许在子智能体执行上下文中调用——请直接完成当前任务，不要尝试创建新任务。`;
-        }
-        // V1.2 审查加固 2026-10-30：子智能体工具执行同样受元数据过滤约束（kb_search 旁路收口）
-        return runTool(name, argsJson, { kbId: child.kb_id || null, mcpServers: child.mcp_servers || '[]', metadataFilter: resolveKbFilter(child, user) || undefined });
-      },
-    });
-    let full = '';
-    while (true) {
-      const r = await gen.next();
-      if (r.done) { full = r.value.full; break; }
-    }
-    return (full || '').slice(0, 4000);
-  }
-  const r = await chatOnce([
-    { role: 'system', content: system },
-    { role: 'user', content: String(task || '').slice(0, 4000) },
-  ], opts);
-  return (r.full || '').slice(0, 4000);
-}
-
-/** ⑦ 分类器路由（2026-10-22 P3）：routing_mode='classifier' 时先用轻量意图分类直达子智能体，低置信回退主模型 function calling */
-async function classifyIntent(input, agent, childTools) {
-  const list = childTools.map(c => `- agent_${c.child.id}（${c.child.name}）：${(c.child.description || '专业子智能体').slice(0, 80)}`).join('\n');
-  const r = await chatOnce([
-    { role: 'system', content: '你是意图路由分类器。根据用户输入判断应交给哪个子智能体处理。只输出 JSON，不要任何其他文字。' },
-    {
-      role: 'user', content: `可选子智能体：\n${list}\n\n用户输入：${String(input).slice(0, 1000)}\n\n规则：若某个子智能体明显匹配则选它；都不合适、属于通用问题或需要多智能体协作时选 null。\n只输出 JSON：{"agent_id": <数字或null>, "confidence": <0~1小数>, "reason": "<≤30字>"}`,
-    },
-  ], { model: agent.model, temperature: 0.1, max_reply: 200 });
-  const m = /\{[\s\S]*\}/.exec(r.full || '');
-  if (!m) return null;
-  try {
-    const j = JSON.parse(m[0]);
-    const conf = Math.min(1, Math.max(0, +j.confidence || 0));
-    if (j.agent_id == null || conf < 0.6) return null;
-    const c = childTools.find(t => +t.child.id === +j.agent_id);
-    return c ? { child: c.child, confidence: conf, reason: j.reason || '' } : null;
-  } catch { return null; }
-}
-
-/** ⑧ D1-2 专家团编排（2026-11-20）：让编排器产出「任务图 JSON」——节点=子智能体/验证，depends_on 表达依赖 */
-async function planTaskGraph(agent, childTools, userInput, history) {
-  const list = childTools.map(c => `- agent_id=${c.child.id}（${c.child.name}）：${(c.child.description || '专业子智能体').slice(0, 80)}`).join('\n');
-  const hist = (history || []).slice(-4).map(h => `${h.role}: ${String(h.content || '').slice(0, 200)}`).join('\n');
-  // D3-2 经验自进化：按用户任务的归类，给出各候选专家的历史可靠度提示，引导编排器优先高分专家
-  //（读取失败不阻断编排——经验只是"增益"，非"依赖"）
-  let hint = '';
-  try {
-    const taskType = experience.classifyTask(userInput);
-    const agents = childTools.map(c => ({ id: c.child.id, name: c.child.name }));
-    const records = dal.q('SELECT * FROM agent_experience');
-    hint = experience.experienceHint(experience.rankAgents(agents, records, taskType));
-  } catch { /* 经验读取失败不影响编排 */ }
-  const sys = `你是专家团编排器。把用户的复杂任务拆解为「任务图 JSON」，由多个子智能体分工并尽可能并行完成，最后安排一个验证节点验收。
-只输出 JSON，不要任何解释文字，也不要 markdown 代码围栏。
-JSON 结构示例：
-{"nodes":[
-  {"id":"n1","type":"agent","agent_id":<子智能体id>,"task":"交给该子智能体的完整、自包含任务描述","depends_on":[]},
-  {"id":"n2","type":"agent","agent_id":<子智能体id>,"task":"...","depends_on":["n1"]},
-  {"id":"verify","type":"verify","task":"验收：核对上游产出是否完整、正确并满足用户需求，列明问题与建议","depends_on":["n1","n2"]}
-]}
-规则：
-- depends_on 写它依赖的节点 id；无依赖的节点会并行执行，有依赖的等待上游完成。
-- 恰好包含 1 个 type="verify" 的验证节点，且它依赖所有产出节点。
-- 只能使用下方列出的子智能体；不得编造 agent_id。
-- 若下方提供「历史经验参考」，在能力相当的情况下优先选用可靠度更高的子智能体（样本偏少者仅供参考，不要因单次记录就否定某专家）。
-- 节点总数 2~8；任务简单就不要强行拆分。
-- 任务描述要自包含（下游节点会同时收到上游产出）。`;
-  const usr = `可选子智能体：\n${list}\n\n${hint ? hint + '\n\n' : ''}${hist ? '近期对话：\n' + hist + '\n\n' : ''}用户任务：${String(userInput).slice(0, 1500)}`;
-  const r = await chatOnce([
-    { role: 'system', content: sys },
-    { role: 'user', content: usr },
-  ], { model: agent.model, temperature: 0.2, max_reply: 1200, agentName: '任务图编排' });
-  const m = /\{[\s\S]*\}/.exec(r.full || '');
-  if (!m) throw new Error('编排器未返回任务图 JSON');
-  return JSON.parse(m[0]);
-}
-
-/** 验证节点执行器：用主模型对上游产出做验收，输出结论/问题清单/建议 */
-async function runVerifyNode(agent, node, ctx) {
-  const sys = `你是验收官。根据「原始任务」「验收要求」与「上游产出」，逐条核对是否满足要求。输出：① 结论（通过/不通过）② 存在的问题或缺口清单 ③ 可行的改进建议。简洁务实，不要复述原文，不要提及"节点""编排"等内部术语。`;
-  const usr = `原始任务：${String(ctx.input || '').slice(0, 1000)}\n\n验收要求：${node.task || '核对上游产出是否完整、正确、满足用户需求'}\n\n上游产出：\n${ctx.deps || '（无）'}`;
-  const r = await chatOnce([
-    { role: 'system', content: sys },
-    { role: 'user', content: usr },
-  ], { model: agent.model, temperature: 0.2, max_reply: 800, agentName: '验收节点' });
-  return r.full || '';
-}
-
-/** 汇总器：把各节点产出与验证结论整合为对用户的最终答复 */
-async function synthesizeOrchestration(agent, input, runResult, graph) {
-  const parts = graph.nodes.map(n => {
-    const s = runResult.nodes[n.id] || {};
-    return `【${n.id}｜${n.title || n.task?.slice(0, 16) || n.type}】(${s.status || '未知'})\n${s.status === 'done' ? (s.output || '') : (s.error || s.output || '无产出')}`;
-  });
-  const sys = `你是编排汇总器。把各子智能体的产出与验证结论整合为对用户的最终答复：结构清晰、去重、突出结论与可执行建议；验证发现的问题要如实说明。直接输出最终答复，不要提及"节点""编排""子智能体"等内部术语。`;
-  const usr = `用户任务：${String(input).slice(0, 800)}\n\n各环节产出：\n${parts.join('\n\n').slice(0, 6000)}`;
-  const r = await chatOnce([
-    { role: 'system', content: sys },
-    { role: 'user', content: usr },
-  ], { model: agent.model, temperature: 0.4, max_reply: agent.max_reply || 2048, agentName: agent.name });
-  return r.full || '';
-}
-
 router.post('/sessions', (req, res) => {
   const { agent_id, title } = req.body || {};
   const info = dal.runq('INSERT INTO sessions (agent_id,title,username,created_at,updated_at) VALUES (?,?,?,?,?)', [agent_id || null, title || '新会话', req.user.username, now(), now()]);
@@ -1240,7 +1186,7 @@ router.post('/stream', async (req, res) => {
               if (n.type !== 'agent' || n.agent_id == null) continue;
               const st = runResult.nodes[n.id];
               if (!st || (st.status !== 'done' && st.status !== 'failed')) continue;
-              experienceRoutes.recordRun({ agent_id: n.agent_id, task_text: n.task, success: st.status === 'done', duration_ms: st.durationMs || 0 });
+              recordRun({ agent_id: n.agent_id, task_text: n.task, success: st.status === 'done', duration_ms: st.durationMs || 0 });
             }
           } catch { /* 经验回写失败不影响编排结果 */ }
           let final = '';

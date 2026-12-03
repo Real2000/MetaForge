@@ -37,7 +37,7 @@ const ALLOWLIST = new Set([
   'src-server/db.js', 'src-server/lib/dal.js', 'src-server/lib/migrate.js',
   'src-server/lib/sql-dialect.js', 'src-server/lib/db-driver.js', 'src-server/lib/audit.js',
   'src-server/lib/vector-index.js', 'src-server/lib/retriever.js', 'src-server/lib/graphrag.js',
-  'src-server/lib/memory-recall.js', 'src-server/lib/rag-metrics.js', 'src-server/lib/ingestion-pipeline.js',
+  'src-server/lib/memory-recall.js', 'src-server/lib/ingestion-pipeline.js',
   'src-server/lib/workflow.js', 'src-server/lib/access-log.js',
 ]);
 

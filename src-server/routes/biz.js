@@ -1,15 +1,12 @@
-/** 商业化（2026-10-20）：套餐定价 / 企业线索 / 账单发票 / 客户成功洞察
+/** 商业化（2026-10-20）：套餐定价 / 账单发票 / 客户成功洞察
  *  - GET  /api/biz/plans            套餐定义（免登录，价格页数据源）
  *  - GET  /api/biz/my               我的套餐与权益使用情况（升级引导数据源）
  *  - POST /api/biz/lead             企业定制线索（免登录提交，价格页表单）
- *  - GET  /api/biz/leads            线索列表（admin）
- *  - PUT  /api/biz/leads/:id        线索跟进（admin）
  *  - GET  /api/biz/billing          我的月度用量明细 + 账单概览
  *  - GET  /api/biz/invoices         我的发票申请列表
  *  - POST /api/biz/invoices         提交发票申请（抬头/税号/月份）
- *  - GET  /api/biz/invoices/all     全部发票申请（admin）
- *  - PUT  /api/biz/invoices/:id     处理发飘（admin：开票/驳回）
  *  - GET  /api/biz/insights         我的智能体使用分析 + 优化建议 + 模板推荐（客户成功）
+ *  注：线索/发票的 admin 管理端点已随「商业化管理」页下线（2026-12-03）；用户提交链路全部保留
  */
 const express = require('express');
 const dal = require('../lib/dal'); // BE-C1 统一查询出口（方言翻译，租户收敛见 tenantWhere）
@@ -46,27 +43,6 @@ router.post('/lead', (req, res) => {
       String(scale || '').slice(0, 20), String(demand || '').slice(0, 500), now()]);
   dal.runq('INSERT INTO op_logs (username,action,detail,ip,created_at) VALUES (?,?,?,?,?)', [contact_name, '企业定制线索', `${c}${scale ? '（' + scale + '）' : ''}`, req.ip, now()]);
   res.json({ code: 0, data: { id: info.lastInsertRowid }, msg: '已收到你的需求，销售顾问将在 1 个工作日内联系你' });
-});
-
-router.get('/leads', auth, adminOnly, (req, res) => {
-  const rows = dal.q(`SELECT l.*, (SELECT COUNT(*) c FROM enterprise_leads) total FROM enterprise_leads l ORDER BY l.id DESC LIMIT 200`);
-  const stat = {
-    total: rows.length,
-    new: rows.filter(r => r.status === 'new').length,
-    contacted: rows.filter(r => r.status === 'contacted').length,
-    won: rows.filter(r => r.status === 'won').length,
-  };
-  res.json({ code: 0, data: { list: rows, stat } });
-});
-
-router.put('/leads/:id', auth, adminOnly, (req, res) => {
-  const lead = dal.getq('SELECT * FROM enterprise_leads WHERE id=?', [req.params.id]);
-  if (!lead) return res.json({ code: 404, msg: '线索不存在' });
-  const { status, note } = req.body || {};
-  const ST = ['new', 'contacted', 'won', 'lost'];
-  if (status && !ST.includes(status)) return res.json({ code: 400, msg: '状态无效' });
-  dal.runq('UPDATE enterprise_leads SET status=?, note=?, handler=? WHERE id=?', [status || lead.status, String(note ?? lead.note).slice(0, 500), req.user.username, lead.id]);
-  res.json({ code: 0, msg: '已保存跟进记录' });
 });
 
 // ---------- 账单（auth）：月度用量明细 + 套餐概览 ----------
@@ -110,29 +86,6 @@ router.post('/invoices', auth, (req, res) => {
   const info = dal.runq('INSERT INTO invoices (username,title,tax_no,amount_type,month,tokens,email,note,status,created_at) VALUES (?,?,?,?,?,?,?,?,\'pending\',?)', [req.user.username, t.slice(0, 100), String(tax_no || '').slice(0, 40), plan.key, m, usage, String(email || '').slice(0, 60), String(note || '').slice(0, 300), now()]);
   dal.runq('INSERT INTO op_logs (username,action,detail,ip,created_at) VALUES (?,?,?,?,?)', [req.user.username, '申请发票', `${m}（当月 ${usage.toLocaleString('zh-CN')} tokens，${plan.name}）`, req.ip, now()]);
   res.json({ code: 0, data: { id: info.lastInsertRowid }, msg: '发票申请已提交，财务将在 3 个工作日内处理' });
-});
-
-router.get('/invoices/all', auth, adminOnly, (req, res) => {
-  const rows = dal.q(`SELECT i.*, u.nickname FROM invoices i LEFT JOIN users u ON u.username=i.username ORDER BY i.id DESC LIMIT 200`);
-  const stat = {
-    total: rows.length,
-    pending: rows.filter(r => r.status === 'pending').length,
-    issued: rows.filter(r => r.status === 'issued').length,
-    rejected: rows.filter(r => r.status === 'rejected').length,
-  };
-  res.json({ code: 0, data: { list: rows, stat } });
-});
-
-router.put('/invoices/:id', auth, adminOnly, (req, res) => {
-  const inv = dal.getq('SELECT * FROM invoices WHERE id=?', [req.params.id]);
-  if (!inv) return res.json({ code: 404, msg: '发票申请不存在' });
-  const { status } = req.body || {};
-  if (!['issued', 'rejected', 'pending'].includes(status)) return res.json({ code: 400, msg: '状态无效（issued/rejected）' });
-  dal.runq('UPDATE invoices SET status=?, handler=?, handled_at=? WHERE id=?', [status, req.user.username, now(), inv.id]);
-  // 处理结果站内信闭环（开票/驳回均通知申请人）
-  const msg = status === 'issued' ? '你的发票申请已开出，请查收邮箱' : status === 'rejected' ? '你的发票申请未通过（如有疑问请联系管理员）' : '发票申请已重新进入待处理';
-  dal.runq('INSERT INTO notifications (username,title,content,type,link,is_read,created_at) VALUES (?,?,?,?,?,0,?)', [inv.username, '🧾 发票申请处理结果', `「${inv.month}」发票申请：${msg}`, 'billing', '#/billing', now()]);
-  res.json({ code: 0, msg: '已处理并通知申请人' });
 });
 
 // ---------- 客户成功：使用分析 + 优化建议 + 模板推荐（auth） ----------

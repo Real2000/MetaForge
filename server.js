@@ -239,7 +239,6 @@ apiVersion.mountApi(app, 'localbridge', require('./src-server/routes/localbridge
 // 商业化（2026-10-20）：套餐定价/企业线索/账单发票/客户成功洞察（plans 与 lead 免登录）
 apiVersion.mountApi(app, 'biz', require('./src-server/routes/biz'));
 // U2-3 插件运行时管理（安装/卸载/启用/沙箱试运行）
-apiVersion.mountApi(app, 'plugins', require('./src-server/routes/plugins'));
 // P5.5 通用密钥管理（画布 {{env.XXX}} 占位符数据源；仅管理员）
 apiVersion.mountApi(app, 'secrets', require('./src-server/routes/secrets'));
 // P2-1~3 协作房间+任务分解+人机协同（2026-11-13）
@@ -247,9 +246,7 @@ apiVersion.mountApi(app, 'collab', require('./src-server/routes/collab'));
 // P2-4~8 专家目录+子智能体库+插件+市场Hub对接（2026-11-13）
 apiVersion.mountApi(app, 'catalog', require('./src-server/routes/catalog'));
 // U2-5 市场商品管理（智能体发行为市场可购买商品）
-apiVersion.mountApi(app, 'market', require('./src-server/routes/market-products'));
 // U2-5 Phase 2 市场订单管理（购买/订阅/支付回调）
-apiVersion.mountApi(app, 'market/orders', require('./src-server/routes/market-orders'));
 // P1-20 配置中心（统一配置管理，格式检查 + 脱敏回显 + 审计日志）
 apiVersion.mountApi(app, 'config', require('./src-server/routes/config'));
 // U1-1 内建数据库（用户自定义表CRUD + 行数据管理）
@@ -262,11 +259,8 @@ apiVersion.mountApi(app, 'voice-providers', require('./src-server/routes/voice-p
 apiVersion.mountApi(app, 'browser', require('./src-server/routes/browser'));
 // D1-3 创作资产 V1（2026-11-20）：项目/素材库/分镜三件套
 // D3-1 3D 与数字人 V1（2026-11-21）：3D 资产生成/导出 + 数字人合规评估
-apiVersion.mountApi(app, 'model3d', require('./src-server/routes/model3d'));
 // D3-2 经验自进化 V1（2026-11-21）：专家×任务类型可靠度聚合 + 编排优选 + 自进化验收指标
-apiVersion.mountApi(app, 'experience', require('./src-server/routes/experience'));
 // D3-4 评测体系 V1（2026-11-21）：发布基线（成功率/步数/干预率）+ SWE-bench-lite 接入
-apiVersion.mountApi(app, 'eval', require('./src-server/routes/eval'));
 // D2-1 代码索引与仓库语义检索（2026-11-21）：只读检索 + 补丁 propose/apply/rollback
 // P3 MCP Server（2026-10-22 ⑤）：已发布智能体暴露为 MCP 工具（Streamable HTTP + Bearer 令牌；管理端 /api[/v1]/mcp-server）
 // 注：/mcp 为对外 MCP 协议入口（非 /api 内部契约），保持原路径单挂载。
