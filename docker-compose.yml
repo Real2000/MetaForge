@@ -51,6 +51,9 @@ services:
       - platform-uploads:/app/public/uploads
       - platform-downloads:/app/public/downloads
 
+      # 运行日志（含 CSP 违规报告）——独立卷，容器重建不丢观察期证据
+      - platform-logs:/app/logs
+
     healthcheck:
       test: ["CMD", "curl", "-sf", "http://localhost:3210/api/health"]
       interval: 30s
@@ -74,4 +77,5 @@ volumes:
   platform-data:
   platform-uploads:
   platform-downloads:
+  platform-logs:
   ocr-models:

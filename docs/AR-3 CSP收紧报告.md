@@ -54,6 +54,16 @@ style-src 暂保留 `'unsafe-inline'`（SPA 模板大量动态 `<style>`，属�
   期满按日志结论归档（零违规 → 观察期通过；有违规 → 按 directive 定向修复）。
 - 遗留收尾项：`style-src 'unsafe-inline'`（动态样式抽取后可按 hash 收敛，列 M13 尾部或下版）。
 
+> **观察期顺延（2026-12-03 09:21）**：期满核查发现观察数据不成立，原 12-01~12-03 窗口作废重算。
+> ① 生产容器缺 `/app/logs`（Dockerfile 只建 data/uploads/downloads），`report-uri` 虽返回 204，
+> 但 `appendFileSync` 因 ENOENT 被静默吞掉——生产端 48h 实际**零落盘**（假零违规，非真零）；
+> ② 本地实例日志有 1 条 `script-src-elem / inline / sample 空`（2026-12-02 10:35，doc=`http://localhost:3210/`），
+> 已归档至 `logs/archive/csp-violations-2026-12-02.log`；当前 index.html 内联段哈希与白名单逐字节一致，
+> 历史 10-27 版曾多一段主题预读内联脚本，判定为旧 SW 缓存/客户端注入类单次噪音，未复现、无功能影响。
+> 处置：生产容器已补建 `/app/logs` 并实测「204 → 落盘成功」；Dockerfile 增建 `logs/`、compose 增 `platform-logs` 卷持久化；**CSP 策略本身未作任何调整**。
+> 生产当前为手工 `docker run` 部署，重建容器时须追加 `-v /opt/metaforge/logs:/app/logs`，否则本次补建目录随容器销毁。
+> 新观察期：**2026-12-03 09:21 ~ 2026-12-05 09:21**，期满以生产真实日志重新出具归档结论。
+
 ## 六、回归与守卫
 
 - smoke 新增 3 条 AR-3 守卫：①CSP 强制下发且 script-src 无 unsafe-inline；②内联脚本哈希与 index.html 逐字节一致（防漂移）；

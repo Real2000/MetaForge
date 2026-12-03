@@ -50,7 +50,9 @@ COPY src-server ./src-server
 COPY public ./public
 COPY scripts ./scripts
 # 确保目录存在
-RUN mkdir -p data public/uploads public/downloads
+# 2026-12-03：补 logs/——CSP report-uri 落盘目标（server.js CSP_LOG=/app/logs/csp-violations.log）；
+# 目录缺失时 appendFileSync 抛 ENOENT 被静默吞掉，违规上报变「假零记录」，观察期形同失明。
+RUN mkdir -p data public/uploads public/downloads logs
 
 # 暴露 API 端口
 EXPOSE 3210
