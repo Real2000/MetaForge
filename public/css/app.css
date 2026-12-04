@@ -10,7 +10,7 @@
   --card: #ffffff;
   --text: #10131c;
   --text-2: #6b7280;
-  --text-3: #9ca3af;
+  --text-3: #6e7480; /* WCAG AA（2026-12-04）：#9ca3af 在白底仅 3.1:1，加深至 4.7:1——辅助文字户外/强光可辨 */
   --text-4: #d1d5db;
   --border: #e5e7eb;
   --border-light: #f1f3f5;
@@ -127,7 +127,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .tbl .empty { text-align: center; color: var(--text-3); padding: 40px 0 !important; }
 
 /* tag - 胶囊化 + 低饱和柔和 */
-.tag { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 500; }
+.tag { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 500; }
 .tag.blue { background: var(--brand-light); color: var(--brand); }
 .tag.green { background: #f0fdf4; color: var(--success); }
 .tag.gray { background: var(--surface-2); color: var(--text-2); }
@@ -250,11 +250,19 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .typing-dots span:nth-child(2) { animation-delay: .2s; }
 .typing-dots span:nth-child(3) { animation-delay: .4s; }
 @keyframes blink { 0%,80%,100% { opacity: .25 } 40% { opacity: 1 } }
-.welcome-hero { text-align: center; margin: 9vh 0 30px; }
-.welcome-hero h2 { font-size: 27px; margin-bottom: 8px; letter-spacing: -.4px; }
+.welcome-hero { text-align: center; margin: 28px 0 22px; }
+.welcome-hero h2 { font-size: 24px; margin-bottom: 8px; letter-spacing: -.4px; }
 .welcome-hero p { color: var(--text-2); }
+/* 绑定智能体时的紧凑欢迎（横排：icon 左 + 名称/定位右；开场白由气泡表达）——
+   纵排实测 96px 会把快捷提问挤出滚动区（总高超出可视区 45px），横排压到 ~44px 后欢迎内容全进首屏 */
+.welcome-hero.compact { display: flex; align-items: center; justify-content: center; gap: 10px; text-align: left; margin: 10px 0 12px; max-width: 480px; margin-left: auto; margin-right: auto; }
+.welcome-hero.compact .wh-ic { font-size: 30px; margin-bottom: 0; }
+.welcome-hero.compact .wh-txt h2 { font-size: 17px; margin-bottom: 0; }
+.welcome-hero.compact .wh-txt p { font-size: 12px; color: var(--text-3); margin-top: 2px; }
+.welcome-hero .wh-ic { font-size: 34px; margin-bottom: 6px; }
+.welcome-hero.compact .wh-ic { font-size: 26px; margin-bottom: 4px; }
 .quick-qs { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
-.quick-q { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 8px 16px; font-size: 13px; cursor: pointer; color: var(--text-2); }
+.quick-q { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 9px 16px; font-size: 13px; cursor: pointer; color: var(--text-2); }
 .quick-q:hover { border-color: var(--brand); color: var(--brand); }
 
 /* ---------- 智能体卡片 ---------- */
@@ -271,8 +279,10 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .new-agent-card:hover { border-color: var(--brand); background: var(--surface-3); }
 
 /* seg control */
-.seg { display: inline-flex; background: var(--surface-2); border-radius: 10px; padding: 3px; }
-.seg button { border: none; background: none; padding: 7px 18px; border-radius: 8px; cursor: pointer; font-size: 13px; color: var(--text-2); }
+/* 分段切换器：横滚不折字（移动端窄屏下按钮文字曾折成竖排） */
+.seg { display: inline-flex; background: var(--surface-2); border-radius: 10px; padding: 3px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.seg::-webkit-scrollbar { display: none; }
+.seg button { border: none; background: none; padding: 7px 15px; border-radius: 8px; cursor: pointer; font-size: 13px; color: var(--text-2); white-space: nowrap; flex: none; }
 .seg button.active { background: var(--card); color: var(--brand-dark); font-weight: 600; box-shadow: var(--shadow); }
 
 /* chat page agent banner */
@@ -375,6 +385,46 @@ mark.hl { background: rgba(59, 130, 246, .18); color: inherit; border-radius: 3p
   .chat-input-box textarea { height: 66px; font-size: 15px; } /* ≥16px 才不触发 iOS 聚焦缩放，15 折中 */
   .chat-tools { flex-wrap: wrap; gap: 8px; }
   .chat-tools .left { flex-wrap: wrap; }
+  /* ===== A1 顶栏移动端重构（2026-12-04 审计修复）：汉堡归位 + 控件收纳 =====
+   * 根因：顶栏一行塞 6 组控件（面包屑+语言+空间选择器 160px+用户名+角色标签+密钥+退出），
+   * .crumb 被压缩把汉堡按钮挤出屏幕（实测 x=-22px）→ 手机用户点不到导航菜单 */
+  .topbar { gap: 6px; }
+  .topbar .crumb { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; overflow: visible; }
+  .topbar .crumb .crumb-root { display: none; } /* 移动端面包屑只留页名 */
+  .topbar .crumb b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar .right { flex: none; gap: 6px; }
+  .topbar .space-selector { display: none; } /* 移动端收纳：空间切换走桌面/后台入口 */
+  .topbar .user-chip .role-tag { display: none; } /* 「管理员」标签此前折成两行 36×52 变形 */
+  .topbar .btn.sm { min-width: 34px; padding: 6px 9px; }
+  .mobile-menu-btn { width: 40px; height: 40px; } /* 触控热区 34→40px */
+  /* ===== A2 对话输入区重排（2026-12-04 审计修复）：输入区从 39.5% 屏高压回 26% 左右 =====
+   * 工具行横滚一轴 + 圆角发送钮固定右端；模式 pill 等宽一行；textarea 16px 防 iOS 聚焦缩放 */
+  .chat-input-bar { padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px)); }
+  .chat-input-box { max-width: none; }
+  .chat-input-box textarea { height: 54px; font-size: 16px; padding: 10px 12px; }
+  .chat-tools { position: relative; display: block; margin-top: 8px; }
+  .chat-tools .left { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; overflow-x: auto; padding: 4px 58px 6px 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .chat-tools .left::-webkit-scrollbar { display: none; }
+  .chat-tools .left .btn, .chat-tools .left select { min-width: 38px; height: 40px; flex: none; }
+  .chat-tools .left select { max-width: 46vw; font-size: 13px; }
+  .chat-tools .send-btn { position: absolute; right: 0; top: 50%; transform: translateY(-50%); width: 52px; height: 40px; padding: 0; border-radius: 12px; justify-content: center; }
+  .skill-bar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(78px, 1fr); gap: 6px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .skill-bar::-webkit-scrollbar { display: none; }
+  .skill-btn { justify-content: center; padding: 9px 6px; white-space: nowrap; font-size: 12.5px; }
+  .skill-btn span { overflow: hidden; text-overflow: ellipsis; }
+  /* ===== B3 看板移动端（2026-12-04）：指标卡 2 列内收紧 + 口径说明纵向堆叠不再挤掉首屏图表 ===== */
+  .grid-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .stat-card { padding: 12px 14px; min-width: 0; }
+  .stat-card .num { font-size: 22px; }
+  .stat-card .sub { font-size: 11.5px; -webkit-line-clamp: 2; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+  .db-notes { flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px 14px !important; }
+  .db-notes span { font-size: 11.5px; line-height: 1.6; }
+  /* 欢迎区手机紧凑（hero+快捷提问+输入框全部进首屏） */
+  .welcome-hero { margin: 10px 0 12px; }
+  .welcome-hero h2 { font-size: 19px; }
+  .welcome-hero .wh-ic { font-size: 26px; margin-bottom: 4px; }
+  .welcome-hero.compact p { font-size: 11.5px; }
+  .quick-q { padding: 8px 13px; font-size: 12.5px; }
   .welcome-hero { margin-top: 5vh; }
   .welcome-hero h2 { font-size: 20px; }
   /* 卡片网格全宽 */
@@ -639,3 +689,44 @@ html.embed .content { padding: 0 !important; }
 .voice-rt-panel .vrt-sub { margin: 8px 0; font-size: 12.5px; line-height: 1.7; color: var(--text-2, #374151); min-height: 38px; max-height: 120px; overflow-y: auto; word-break: break-word; }
 .voice-rt-panel .vrt-actions { display: flex; gap: 8px; justify-content: flex-end; }
 
+
+/* ---------- 体验升级批次A 补充（2026-12-04）：文件尾覆盖块 ----------
+ * 根因：.skill-bar/.skill-btn 基础规则位于本文件中部（P3 段），早于中部 ≤768 媒体块定义——
+ * 同特异性下源顺序靠后者胜，中部媒体块里的移动端覆盖被静默反杀（skill-bar 实测仍 flex+wrap 两行）。
+ * 规范：凡基础规则晚于中部媒体块的类，其移动端覆盖一律写在本尾部块。 */
+@media (max-width: 768px) {
+  .skill-bar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(78px, 1fr); gap: 6px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; margin-bottom: 8px; }
+  .skill-bar::-webkit-scrollbar { display: none; }
+  .skill-btn { justify-content: center; padding: 8px 4px; white-space: nowrap; font-size: 12.5px; }
+  .skill-btn span { overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* ---------- 体验升级批次A 补充二（2026-12-04）：截图复检返工 ----------
+ * ① 移动端模式 tab：改 5 等分自适应列（minmax(0,1fr)+短词），并隐藏悬浮帮助钮
+ *    （原 fixed ❓ 按钮遮挡最右 PPT 模式 tab；帮助能力已有帮助中心页承接）
+ * ② 工具行与发送钮间距：右留白 58→64px（视觉上不再贴边压邻）
+ * ③ chat-scroll 底部安全留白：末元素与输入区拉开间距，消除视觉贴/裁切 */
+@media (max-width: 768px) {
+  .skill-bar { grid-auto-columns: minmax(0, 1fr); }
+  #chatHelpBtn { display: none !important; }
+  .chat-tools .left { padding-right: 64px; }
+}
+.chat-scroll { padding-bottom: 24px; }
+
+/* ---------- 体验升级批次A 补充三（2026-12-04）：发送钮叠压修复 ----------
+ * 横滚容器 padding-right 只在滚到最末端时可见（初始 scrollLeft=0 时元素照常伸入右侧）
+ * → 改用常驻 flex 占位符 ::after，末元素永不钻进发送钮区域 */
+@media (max-width: 768px) {
+  .chat-tools .left::after { content: ''; flex: none; width: 62px; }
+}
+
+/* ---------- 体验升级批次A 补充四（2026-12-04 终案）：发送钮与工具行并排 ----------
+ * 弃用绝对定位覆盖方案（滚容器 padding/占位符均无法保证初始视口元素不钻入按钮区）
+ * → send 作为 .chat-tools 的 flex 兄弟常驻右端；left 弹性占满剩余宽度内部横滚。
+ * 本块为文件尾终态，覆盖前文同名规则。 */
+@media (max-width: 768px) {
+  .chat-tools { position: static; display: flex; flex-wrap: nowrap; justify-content: space-between; align-items: center; margin-top: 8px; gap: 8px; }
+  .chat-tools .left { flex: 1 1 auto; min-width: 0; padding: 0 2px; overflow-x: auto; }
+  .chat-tools .left::after { display: none; }
+  .chat-tools .send-btn { position: static; transform: none; flex: none; width: 52px; height: 40px; padding: 0; border-radius: 12px; justify-content: center; }
+}

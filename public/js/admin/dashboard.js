@@ -37,7 +37,7 @@ export async function render(el) {
         <div class="accent" style="background:${c.color}"></div>
       </div>`).join('')}
     </div>
-    <div class="card" style="margin-top:16px;padding:10px 16px;display:flex;gap:18px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--text-2)">
+    <div class="card db-notes" style="margin-top:16px;padding:10px 16px;display:flex;gap:18px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--text-2)">
       <b style="color:var(--text)">📊 ${t('今日（')}${today}）</b>
       <span>👤 ${t('活跃用户')} <b style="color:var(--text)">${todayActive}</b> ${t('人（发过消息的账号去重——1 人也是正常值，非 0 值异常）')}</span>
       <span>🪙 ${t('Token 消耗')} <b style="color:var(--text)">${fmtNum(todayTokens)}</b>（${t('与右上角「Token 总消耗」口径不同：趋势图仅计当日')}）</span>

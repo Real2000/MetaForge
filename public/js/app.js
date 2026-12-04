@@ -145,7 +145,7 @@ function layoutShell(kind, currentPath, title, contentHTML) {
     </aside>
     <div class="main">
       <div class="topbar">
-        <div class="crumb"><button class="mobile-menu-btn" id="menuBtn" title="菜单" aria-label="打开导航菜单">☰</button> ${t('MetaForge')} <span>/</span> <b>${esc(t(title))}</b></div>
+        <div class="crumb"><button class="mobile-menu-btn" id="menuBtn" title="菜单" aria-label="打开导航菜单">☰</button> <span class="crumb-root">${t('MetaForge')} <span>/</span> </span><b>${esc(t(title))}</b></div>
         <div class="right">
           ${prefToggleHTML()}
           <div class="space-selector" id="spaceSelector">

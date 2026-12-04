@@ -52,11 +52,11 @@ export async function render(el) {
     .mk-star.on{color:#f59e0b}
     .mk-cardbtn{margin-top:10px;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
     .mk-name{font-weight:600;font-size:14px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-    .mk-sub{font-size:11px;color:var(--text-3,#9ca3af);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .mk-sub{font-size:11.5px;color:var(--text-3,#9ca3af);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .mk-chip{padding:5px 14px;border-radius:999px;border:1px solid #e5e7eb;background:var(--card,#fff);font-size:12px;cursor:pointer;color:var(--text-2,#4b5563)}
     .mk-chip.on{background:#2452e4;border-color:#2452e4;color:#fff}
     .mk-params{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
-    .mk-params .tag{font-size:10px}
+    .mk-params .tag{font-size:12px}
     /* P3-2 融合：技能 CRUD（自 front/skills.js 迁移） */
     .sk-tools{display:flex;flex-wrap:wrap;gap:6px}
     .sk-form label{display:block;font-size:12px;color:var(--text-3);margin:12px 0 4px}
@@ -155,7 +155,7 @@ export async function render(el) {
               </div>
               <label>${t('manifest JSON（entry 入口文件 / entry_code 内联代码 / permissions 权限 / secrets 密钥名 / params 参数）')}</label>
               <textarea id="fManifest" rows="8" placeholder='{"name":"demo","version":"1.0.0","entry_code":"console.log(SKILL_ARGS)","permissions":["net:api.example.com"],"secrets":["API_KEY"]}'>${esc(row?.manifest && Object.keys(row.manifest).length ? JSON.stringify(row.manifest, null, 2) : '')}</textarea>
-              <div style="font-size:11px;color:var(--text-3);margin-top:4px">${t('权限仅支持 fs:read / fs:write / net:<域名> / env；运行时密钥请在卡片「🔑 密钥」中按本技能配置（加密存储，掩码回显）。')}</div>
+              <div style="font-size:11.5px;color:var(--text-3);margin-top:4px">${t('权限仅支持 fs:read / fs:write / net:<域名> / env；运行时密钥请在卡片「🔑 密钥」中按本技能配置（加密存储，掩码回显）。')}</div>
             </div>
           </details>
         </div>`,
@@ -320,7 +320,7 @@ export async function render(el) {
     catch (e) { return toast(e.message, 'err'); }
     const renderList = () => list.map(it => `
       <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed #e5e7eb">
-        <span class="tag blue" style="font-size:11px">${esc(it.name)}</span>
+        <span class="tag blue" style="font-size:11.5px">${esc(it.name)}</span>
         <code style="font-size:12px;color:var(--text-3)">${esc(it.masked || '****')}</code>
         <span style="flex:1"></span>
         <button class="btn sm" style="color:#dc2626" data-delkey="${esc(it.name)}">${t('删除')}</button>
@@ -431,7 +431,7 @@ export async function render(el) {
             </div>
             <div class="mk-cardbtn">
               ${x.keyed && !x.key_configured ? `<button class="btn sm" data-gotokey="${esc(x.name)}">🔑 ${t('配置我的 Key')}</button>` : ''}
-              <span style="font-size:11px;color:var(--text-3);align-self:center">${t('编排智能体时勾选即用')}</span>
+              <span style="font-size:11.5px;color:var(--text-3);align-self:center">${t('编排智能体时勾选即用')}</span>
             </div>
           </div>
         </div>`;
@@ -460,7 +460,7 @@ return `<div class="agent-card" data-plugin-id="plat_${x.platform_type}_${x.app_
           <div class="a-info">
             <div class="mk-name">${esc(x.name)} ${x.owned_by_me ? `<span class="tag blue">${t('我的')}</span>` : `<span class="tag gray">${esc(x.owner)}</span>`}${x.executable ? `<span class="tag purple">${t('可执行')} v${esc(x.version || '1.0.0')}</span>` : ''}${x.executable && x.perm_risk && x.perm_risk !== 'low' ? `<span class="tag ${RISK_TAG[x.perm_risk] || 'orange'}">${t('风险')} ${esc(x.perm_risk)}</span>` : ''}${x.owned_by_me && !x.status ? `<span class="tag orange">${t('私有')}</span>` : ''}</div>
             <div class="a-desc">${esc(x.description || t('提示词 + 工具组合技能'))}</div>
-            <div class="sk-tools">${(x.tools || []).map(tl => `<span class="tag purple" style="font-size:10px">${TOOL_ICON[tl] || '🔧'} ${esc(tl)}</span>`).join('') || ''}${x.executable && !(x.tools || []).length ? `<span style="font-size:11px;color:#c0c4cc">${t('可执行技能包')}</span>` : (!x.executable ? `<span style="font-size:11px;color:#c0c4cc">${t('纯提示词技能')}</span>` : '')}</div>
+            <div class="sk-tools">${(x.tools || []).map(tl => `<span class="tag purple" style="font-size:12px">${TOOL_ICON[tl] || '🔧'} ${esc(tl)}</span>`).join('') || ''}${x.executable && !(x.tools || []).length ? `<span style="font-size:11.5px;color:#c0c4cc">${t('可执行技能包')}</span>` : (!x.executable ? `<span style="font-size:11.5px;color:#c0c4cc">${t('纯提示词技能')}</span>` : '')}</div>
             <div class="mk-cardbtn">
               <button class="btn sm" data-copy="${x.id}">⧉ ${t('调用词')}</button>
               ${x.executable ? `<button class="btn sm" data-run="${x.id}">▶ ${t('运行')}</button>` : ''}

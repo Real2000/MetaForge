@@ -84,7 +84,7 @@ function renderGrid() {
 function cardHTML(e, isAdmin) {
   const health = e.health || { level: 'unknown', label: '' };
   const reqNames = (e.credentials || []).filter(c => c.required).map(c => c.label || c.name);
-  const credChips = (e.credentials || []).map(c => `<span class="tag ${c.required ? 'orange' : 'gray'}" style="font-size:10px">${c.secret ? '🔒' : '📝'} ${esc(c.label || c.name)}${c.required ? '*' : ''}</span>`).join(' ') || `<span class="tag gray" style="font-size:10px">${t('无需凭据')}</span>`;
+  const credChips = (e.credentials || []).map(c => `<span class="tag ${c.required ? 'orange' : 'gray'}" style="font-size:12px">${c.secret ? '🔒' : '📝'} ${esc(c.label || c.name)}${c.required ? '*' : ''}</span>`).join(' ') || `<span class="tag gray" style="font-size:12px">${t('无需凭据')}</span>`;
   const risk = e.risk;
   const meta = e.installed
     ? `<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">
@@ -109,17 +109,17 @@ function cardHTML(e, isAdmin) {
         <div>
           <div style="font-weight:600">${esc(e.name)}</div>
           <div style="margin-top:3px">
-            <span class="tag ${e.type === 'mcp' ? 'blue' : 'purple'}" style="font-size:10px">${t(TYPE_LABEL[e.type] || e.type)}</span>
-            <span class="tag gray" style="font-size:10px">${esc(e.category)}</span>
+            <span class="tag ${e.type === 'mcp' ? 'blue' : 'purple'}" style="font-size:12px">${t(TYPE_LABEL[e.type] || e.type)}</span>
+            <span class="tag gray" style="font-size:12px">${esc(e.category)}</span>
           </div>
         </div>
       </div>
-      ${e.installed ? `<span class="tag green" style="font-size:10px">✔ ${t('已安装')}</span>` : ''}
+      ${e.installed ? `<span class="tag green" style="font-size:12px">✔ ${t('已安装')}</span>` : ''}
     </div>
     <div style="font-size:13px;color:var(--text-2);margin-top:10px;flex:1">${esc(e.description)}</div>
-    <div style="font-size:11px;color:var(--text-3);margin-top:8px;word-break:break-all">🔗 ${esc(e.url)}</div>
+    <div style="font-size:11.5px;color:var(--text-3);margin-top:8px;word-break:break-all">🔗 ${esc(e.url)}</div>
     ${meta}
-    <div style="margin-top:10px;font-size:11px;color:var(--text-3)">⚠ ${esc(e.riskNote)}</div>
+    <div style="margin-top:10px;font-size:11.5px;color:var(--text-3)">⚠ ${esc(e.riskNote)}</div>
     <div class="mk-cardbtn" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">${actions}
       ${e.docs ? `<a class="btn sm" href="${esc(e.docs)}" target="_blank" rel="noopener">${t('文档')}</a>` : ''}
     </div>
@@ -148,8 +148,8 @@ function installModal(entryId) {
       <label>${t('端点 URL')}</label><input class="input mono" id="cxUrl" value="${esc(e.url)}">
       ${credFields}
       <label style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" id="cxTrusted" ${e.defaultTrusted ? 'checked' : ''}> ${t('信任该服务（只读类工具在对话「默认权限」下免确认）')}</label>
-      <div style="font-size:11px;color:var(--text-3);margin-top:6px">🔐 ${t('凭据 AES-256-GCM 加密落库，接口仅掩码回显；安装后将自动测试连通。')}</div>
-      <div style="font-size:11px;color:var(--text-3);margin-top:4px">⚠ ${esc(e.riskNote)}</div>
+      <div style="font-size:11.5px;color:var(--text-3);margin-top:6px">🔐 ${t('凭据 AES-256-GCM 加密落库，接口仅掩码回显；安装后将自动测试连通。')}</div>
+      <div style="font-size:11.5px;color:var(--text-3);margin-top:4px">⚠ ${esc(e.riskNote)}</div>
     </div>`,
     foot: `<button class="btn" data-cancel>${t('取消')}</button><button class="btn primary" data-save>${t('安装并测试')}</button>`,
     onMount(mask, close) {
@@ -211,7 +211,7 @@ async function credsModal(id, name) {
       <div style="margin-bottom:10px">${rows}</div>
       <label>${t('凭据名')}</label><input class="input mono" id="cdName" placeholder="api_key">
       <label>${t('凭据值')}</label><input class="input mono" id="cdVal" type="password" placeholder="${t('仅保存，不回显明文')}">
-      <div style="font-size:11px;color:var(--text-3);margin-top:6px">${t('名以字母/下划线开头；值加密落库，接口仅回掩码（头3尾2）。')}</div>
+      <div style="font-size:11.5px;color:var(--text-3);margin-top:6px">${t('名以字母/下划线开头；值加密落库，接口仅回掩码（头3尾2）。')}</div>
     </div>`,
     foot: `<button class="btn" data-close>${t('关闭')}</button><button class="btn primary" data-add>${t('保存凭据')}</button>`,
     onMount(mask, close) {

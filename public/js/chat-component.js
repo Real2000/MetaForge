@@ -23,13 +23,17 @@ function friendlyError(msg) {
   return s;
 }
 
+// 触屏/窄屏环境探测（模块加载时求值一次）：移动端占位文案不提示桌面键位，16px 字号防 iOS 聚焦缩放
+const IS_TOUCH = typeof matchMedia === 'function' && matchMedia('(hover:none), (pointer:coarse), (max-width:768px)').matches;
+
 // 技能定义（豆包式多模态入口）；label/placeholder 经 t() 出文案（模块加载时求值一次，语言切换会整页刷新）
+// short：窄屏/触屏用的短名（一行 5 等分时全名会截断成省略号）
 const SKILLS = [
-  { id: null, icon: '💬', label: t('对话'), ph: t('输入消息，Enter 发送，Shift+Enter 换行') },
-  { id: 'image', icon: '🎨', label: t('图片生成'), ph: t('描述你想生成的画面，如：一张蓝色科技风的产品海报') },
-  { id: 'video', icon: '🎬', label: t('视频生成'), ph: t('描述你想生成的视频画面，如：机器人挥手打招呼，镜头拉近') },
-  { id: 'tts', icon: '🎙️', label: t('语音生成'), ph: t('输入要合成语音的文本，如：欢迎语或公告内容') },
-  { id: 'ppt', icon: '📊', label: t('PPT生成'), ph: t('输入 PPT 主题，如：MetaForge 产品介绍') },
+  { id: null, icon: '💬', label: t('对话'), short: '对话', ph: IS_TOUCH ? t('问我任何问题…') : t('输入消息，Enter 发送，Shift+Enter 换行') },
+  { id: 'image', icon: '🎨', label: t('图片生成'), short: '生图', ph: t('描述你想生成的画面，如：一张蓝色科技风的产品海报') },
+  { id: 'video', icon: '🎬', label: t('视频生成'), short: '视频', ph: t('描述你想生成的视频画面，如：机器人挥手打招呼，镜头拉近') },
+  { id: 'tts', icon: '🎙️', label: t('语音生成'), short: '语音', ph: t('输入要合成语音的文本，如：欢迎语或公告内容') },
+  { id: 'ppt', icon: '📊', label: t('PPT生成'), short: 'PPT', ph: t('输入 PPT 主题，如：MetaForge 产品介绍') },
 ];
 // P4 模型隔离（2026-10-22）：每种创作模式只显示对应类型的模型——对话→chat、图片→image、视频→video、语音→tts、PPT→chat（大纲由对话模型生成）
 const SKILL_MODEL_TYPE = { chat: 'chat', image: 'image', video: 'video', tts: 'tts', ppt: 'chat' };
@@ -121,11 +125,11 @@ export function mountChat(el, opts) {
         <div class="chat-scroll" id="chatScroll"><div class="chat-inner" id="chatInner"></div></div>
         <div class="chat-input-bar">
           ${opts.skills ? `
-          <div class="skill-bar" id="skillBar">
-            ${SKILLS.map(s => `<button class="skill-btn ${currentSkill === s.id ? 'active' : ''}" data-skill="${s.id ?? ''}" title="${s.label}">${s.icon}<span>${s.label}</span></button>`).join('')}
-          </div>` : ''}
+           <div class="skill-bar" id="skillBar">
+             ${SKILLS.map(s => `<button class="skill-btn ${currentSkill === s.id ? 'active' : ''}" data-skill="${s.id ?? ''}" title="${s.label}">${s.icon}<span>${IS_TOUCH ? s.short : s.label}</span></button>`).join('')}
+           </div>` : ''}
           <div class="chat-input-box">
-            <textarea id="chatInput" placeholder="${t('输入消息，Enter 发送，Shift+Enter 换行')}"></textarea>
+            <textarea id="chatInput" placeholder="${IS_TOUCH ? t('问我任何问题…') : t('输入消息，Enter 发送，Shift+Enter 换行')}"></textarea>
             <div class="chat-tools">
               <div class="left">
                 <button class="btn sm" id="voiceBtn" title="${t('语音输入：点击开始，再点结束（浏览器语音识别）')}" style="padding:4px 10px">🎤</button>
@@ -300,7 +304,7 @@ export function mountChat(el, opts) {
       <div class="sess-item ${currentSession?.id === s.id ? 'active' : ''}" data-id="${s.id}">
         <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.title)}</span>
         <span class="del" data-del="${s.id}">✕</span>
-      </div>`).join('') || `<div style="padding:14px;color:var(--text-3);font-size:12px">${t('暂无历史会话')}</div>`;
+      </div>`).join('') || `<div style="padding:18px 12px;text-align:center;color:var(--text-3);font-size:12.5px;line-height:1.9">💡 ${t('还没有会话')}<br>${t('输入你的第一个问题，开始对话 →')}</div>`;
     $('#sessList').querySelectorAll('.sess-item').forEach(item => {
       item.onclick = e => {
         if (e.target.dataset.del) return;
@@ -322,7 +326,7 @@ export function mountChat(el, opts) {
     const inner = $('#chatInner');
     if (!messages.length) {
       const b = opts.getAgentBanner?.();
-      const qs = b?.openingQuestions?.length ? b.openingQuestions : [t('帮我总结一下平台功能'), t('写一份会议通知'), t('把这段话翻译成英文：你好世界')];
+      const qs = b?.openingQuestions?.length ? b.openingQuestions : [t('帮我总结一下平台功能'), t('生成一份产品介绍 PPT'), t('画一张科技感产品海报'), t('调研：大模型行业最新进展')];
       const openingHtml = b?.opening ? `
         <div class="msg bot">
           <div class="m-avatar">AI</div>
@@ -332,11 +336,16 @@ export function mountChat(el, opts) {
           </div>
         </div>` : '';
       inner.innerHTML = `
+        ${b ? `
+        <div class="welcome-hero compact">
+          <div class="wh-ic">${esc(b.icon || '🤖')}</div>
+          <div class="wh-txt"><h2>${esc(b.name)}</h2><p>${esc(b.desc || t('MetaForge 平台智能体'))}</p></div>
+        </div>` : `
         <div class="welcome-hero">
-          <div style="font-size:44px;margin-bottom:12px">${b?.icon || '👋'}</div>
-          <h2>${esc(b ? b.name : t('有什么可以帮您？'))}</h2>
-          <p>${esc(b?.desc || t('我是 MetaForge AI 助手，支持知识库检索增强与多模型切换'))}</p>
-        </div>
+          <div class="wh-ic">✨</div>
+          <h2>${esc(t('有什么可以帮您？'))}</h2>
+          <p>${esc(t('MetaForge 企业智能体平台 · 对话 / 生图 / 视频 / PPT / 知识库一站搞定'))}</p>
+        </div>`}
         ${openingHtml}
         <div class="quick-qs" style="margin-bottom:22px">${qs.map((q, i) => `<span class="quick-q" data-q="${i}">${esc(q)}</span>`).join('')}</div>`;
       inner.querySelectorAll('.quick-q').forEach(q => {
@@ -895,7 +904,7 @@ export function mountChat(el, opts) {
     if (!strip || !banner) return;
     const fmt = n => (n || 0).toLocaleString('zh-CN');
     if (q.unlimited) {
-      strip.innerHTML = `📊 ${t('本月已用')} ${fmt(q.used)} tokens · <span style="color:var(--success,#059669);font-weight:600">${t('不限额')}</span>${upgradeLink}`;
+      strip.innerHTML = `📊 ${t('本月已用')} ${fmt(q.used)} tokens · <span style="color:#15803d;font-weight:700">${t('不限额')}</span>${upgradeLink}`;
       banner.innerHTML = '';
       return;
     }
