@@ -45,12 +45,17 @@ export async function render(el) {
       <div style="font-size:14px;font-weight:700;margin-bottom:6px">⬆️ ${t('上传 License 激活')}</div>
       <div class="lic-hint">${t('选择供应商签发的 license.json（服务端验签通过才会落盘并即时生效；验签失败不会覆盖现有授权）。批量/离线部署也可把文件直接放到')} <code>data/license.json</code> ${t('后点「热重载」。')}</div>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-        <button class="btn primary sm" id="licPickBtn">📁 ${t('选择 license.json 文件')}</button>
-        <input type="file" id="licFile" accept=".json,application/json" style="display:none">
+        <!-- 兼容性设计（2026-12-04）：不用 JS 模拟点击隐藏 input（部分浏览器/WebView 会拦截），
+             改为透明文件输入框直接覆盖按钮——用户点击落在真实 input 上，走浏览器原生文件选择 -->
+        <span class="btn primary sm" id="licPickBtn" style="position:relative;overflow:hidden">
+          📁 ${t('选择 license.json 文件')}
+          <input type="file" id="licFile" accept=".json,application/json" aria-label="${t('选择 license.json 文件')}"
+            style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:100px">
+        </span>
         <span class="lic-hint" style="margin:0">${t('或直接拖拽文件到本卡片')}</span>
       </div>
       <div style="margin-top:12px;border-top:1px dashed #eef0f3;padding-top:10px">
-        <div class="lic-hint" style="margin:0 0 6px">${t('文件选择器无反应时（部分应用内浏览器限制），可用文本粘贴激活：用文本编辑器打开 license.json，复制全部内容粘贴到下方。')}</div>
+        <div class="lic-hint" style="margin:0 0 6px">${t('文件选择框未弹出时（部分浏览器对文件选择有限制），可用文本粘贴激活：用文本编辑器打开 license.json，复制全部内容粘贴到下方。')}</div>
         <textarea id="licPaste" class="input" rows="4" placeholder='{"customer":"...","edition":"...","signature":"..."}' style="width:100%;box-sizing:border-box;font-family:ui-monospace,monospace;font-size:11px"></textarea>
         <button class="btn" id="licPasteBtn" style="margin-top:8px">📋 ${t('粘贴激活')}</button>
       </div>
@@ -163,11 +168,29 @@ export async function render(el) {
     } catch (e) { toast(e.message, 'err'); }
   }
 
-  el.querySelector('#licPickBtn').onclick = () => el.querySelector('#licFile').click();
-  el.querySelector('#licFile').onchange = async (ev) => {
+  // 文件按钮：input 透明覆盖后点击即为原生文件选择，无需 JS 转触发。
+  // 兜底引导：若约 0.9 秒后仍无文件（且窗口未因系统文件框失焦），说明本环境大概率拦截了文件选择器，
+  // 立即提示并聚焦「粘贴激活」通道——避免用户点了没反应、不知道下一步怎么办。
+  const fileInput = el.querySelector('#licFile');
+  fileInput.addEventListener('click', () => {
+    let blurred = false;
+    const onBlur = () => { blurred = true; };
+    window.addEventListener('blur', onBlur, { once: true });
+    setTimeout(() => {
+      window.removeEventListener('blur', onBlur);
+      if (blurred || fileInput.files.length) return;
+      toast(t('未选择文件。如果文件选择框没有弹出，请用下方「粘贴激活」：文本编辑器打开 license.json → 全选复制 → 粘贴到框内 → 点「粘贴激活」'), 'info');
+      const paste = el.querySelector('#licPaste');
+      paste.style.outline = '2px solid #2452e4';
+      setTimeout(() => { paste.style.outline = ''; }, 2600);
+      paste.focus();
+    }, 900);
+  });
+  fileInput.onchange = async (ev) => {
     const file = ev.target.files && ev.target.files[0];
     if (!file) return;
-    await submitLicenseText(await file.text());
+    try { await submitLicenseText(await file.text()); }
+    catch { toast(t('读取文件失败，请改用下方「粘贴激活」'), 'err'); }
     ev.target.value = ''; // 允许重复选择同一文件重试
   };
   el.querySelector('#licPasteBtn').onclick = () => {
