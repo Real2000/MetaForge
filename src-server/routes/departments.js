@@ -29,7 +29,12 @@ function buildPath(id, parentId) {
   return (p ? p.path : '') + '/' + id;
 }
 function nextOrder(parentId) {
-  const r = dal.getq('SELECT COALESCE(MAX(order_num),-1)+1 n FROM departments WHERE parent_id IS ?', [parentId || null]);
+  // 修复（2026-12-04 BugFix）：原「parent_id IS 参数化」写法在 SQLite 合法，但 PG/金仓语法
+  // 不允许 IS 右接参数占位符（云上 PG 实测报 syntax error at or near "$1"，创建任何部门必失败）。
+  // 拆为 null / 非 null 两条等价 SQL，双方言兼容
+  const r = parentId == null
+    ? dal.getq('SELECT COALESCE(MAX(order_num),-1)+1 n FROM departments WHERE parent_id IS NULL')
+    : dal.getq('SELECT COALESCE(MAX(order_num),-1)+1 n FROM departments WHERE parent_id=?', [parentId]);
   return r ? r.n : 0;
 }
 

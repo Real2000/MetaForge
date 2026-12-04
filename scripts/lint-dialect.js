@@ -193,6 +193,30 @@ function main() {
   }
   console.log('JSON 函数族方言守卫（TECH-01）：0 违规');
 
+  // ---- BugFix 守卫（2026-12-04）：IS 参数化比较（方言差异第五类）----
+  // 背景：departments/dingtalk 的 `parent_id IS` + 占位符写法在 SQLite 合法，PG/金仓语法不允许 IS
+  // 右接参数占位符——云上 PG 实测「创建部门」全量失败（syntax error at or near "$1"），smoke 走
+  // sqlite 无法暴露。IS 参数化比较一律零容忍：修复范式为 null/非 null 双 SQL 分支
+  // （departments.js nextOrder，2026-12-04 提交），不存在需要登记的合法场景。
+  // 正则注：? 为非词字符，尾部不能用 \b（负向探针实测漏拦）；注释里描述此问题请写「IS 参数化」，
+  // 勿写字面 IS+空格+? 示例（会被本守卫命中）。
+  const IS_PARAM = /\bIS\s+(NOT\s+)?\?/;
+  const isParamViolations = [];
+  for (const f of files) {
+    const rel = path.relative(ROOT, f).split(path.sep).join('/');
+    const text = fs.readFileSync(f, 'utf8');
+    const m = text.match(IS_PARAM);
+    if (m) isParamViolations.push(rel + '（' + (m[0].replace(/\s+/g, ' ').trim()) + '）');
+  }
+  if (isParamViolations.length) {
+    console.error('\n==== IS 参数化比较方言守卫失败（2026-12-04）====');
+    console.error('PG/金仓不允许 IS ?（IS 仅接 NULL / NOT NULL / DISTINCT FROM），以下文件命中：');
+    for (const v of isParamViolations) console.error(`  ✗ ${v}`);
+    console.error('修复范式：null / 非 null 双 SQL 分支（见 departments.js nextOrder，2026-12-04）。');
+    process.exit(1);
+  }
+  console.log('IS 参数化比较方言守卫（2026-12-04）：0 违规');
+
   if (unregistered.length) {
     console.error(`\n==== 方言审计门禁失败：${unregistered.length} 项 warning 未登记替代方案 ====`);
     console.error('请在 scripts/dialect-baseline.json 的 alternatives 补充替代说明（或修复该构造后重跑）。');

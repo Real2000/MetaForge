@@ -200,7 +200,12 @@ function upsertDingtalkDept(payload) {
   const name = String(payload.DeptName || '').trim();
   if (!name) return; // 无部门名无法建行（钉钉正常报文不会出现）
   const parentId = localDeptIdFromDing(payload.ParentId); // 映射不到 → 挂根级（含钉钉根部门 ParentId=1/0）
-  const existing = dal.getq('SELECT id FROM departments WHERE name=? AND parent_id IS ?', [name, parentId]);
+  // 修复（2026-12-04 BugFix）：原「parent_id IS 参数化」写法为 sqlite 专属（PG/金仓不允许 IS 右接
+  // 参数占位符，云上实测 syntax error at near $1）——null 与非 null 分列两条等价 SQL，
+  // 与 departments.js nextOrder 同款修复
+  const existing = parentId == null
+    ? dal.getq('SELECT id FROM departments WHERE name=? AND parent_id IS NULL', [name])
+    : dal.getq('SELECT id FROM departments WHERE name=? AND parent_id=?', [name, parentId]);
   if (existing) return existing.id; // 已存在：幂等确认（mock 阶段无 dingtalk_id 列，改名场景退化为新 INSERT，见文件头）
   const info = dal.runq(`INSERT INTO departments (parent_id,name,path,order_num,created_at) VALUES (?,?, '', 0, datetime('now','localtime'))`, [parentId, name]);
   const id = Number(info.lastInsertRowid);
