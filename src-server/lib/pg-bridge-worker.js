@@ -185,6 +185,17 @@ parentPort.on('message', (req) => {
         finish(stateArr, file, { ok: false, error: `pg-bridge：未知 op ${op}` });
       }
     } catch (e) {
+      // SQLITE 语义对齐（2026-12-04 生产巡检 P3）：PG 对 `WHERE id='abc'` 类非法整型参数抛
+      // 22P02（invalid input syntax for type integer），而 SQLite 同条件返回空结果集——这是本桥
+      // 「PG 行为对齐 sqlite、业务层零改动」契约的语义层缺口：非数字 id 会直吐 PG 原始报错 500，
+      // 而不是走「查无此行」的业务语义（路由层 getq undefined → 404 友好提示）。
+      // 读路径（query：q/getq/pluck）把 22P02 翻译为空结果，让乱输入 id 全平台统一回归 404 语义
+      // （本次不逐路由加参数校验——桥层一次修复覆盖全部数字主键路由，且无需改动业务代码）；
+      // 写路径（run）与 DDL（exec）不转换——写入侧类型错误属数据完整性问题，保持响亮报错（fail-fast）。
+      if (op === 'query' && e && e.code === '22P02') {
+        finish(stateArr, file, { ok: true, rows: [], rowCount: 0 });
+        return;
+      }
       // 连接状态复位规则（PG-2 简化）：非租约路径已无自包事务（会话级缓存免 BEGIN/COMMIT），
       // 单语句失败自动回滚自身；__mfTenant 残留在归还时保留（连接级缓存），由
       // ensureNoTenantSession 在下次无上下文语句时按需 RESET（脏连接防护）。

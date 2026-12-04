@@ -213,9 +213,12 @@ router.post('/usage', auth, (req, res) => {
 });
 
 // 查询用量汇总（GET /api/stats/usage/summary?dimension=&since=&until=）
+// BugFix（2026-12-04 云上 PG 事故）：原投影为「全部列 + 聚合列」的宽松写法——sqlite 容忍（非聚合列取任意
+// 行值），PG/金仓严格拒绝（非聚合列必须入 GROUP BY）→ 线上 100% 500。修复：显式列（group key + 聚合
+// 值），双方言行为一致（消费方为 API 调用方，前端零依赖，结构变更安全）。
 router.get('/usage/summary', auth, (req, res) => {
-  const { dimension, since, until, group_by, page = 1, pageSize = 50 } = req.query;
-  let sql = 'SELECT *, SUM(tokens) AS total_tokens, SUM(count) AS total_count, SUM(cost) AS total_cost FROM usage_records WHERE 1=1';
+  const { dimension, since, until } = req.query;
+  let sql = 'SELECT dimension, SUM(tokens) AS total_tokens, SUM(count) AS total_count, SUM(cost) AS total_cost FROM usage_records WHERE 1=1';
   const args = [];
   if (dimension) { sql += ' AND dimension=?'; args.push(dimension); }
   if (since) { sql += ' AND created_at >= ?'; args.push(since); }
@@ -227,6 +230,9 @@ router.get('/usage/summary', auth, (req, res) => {
 });
 
 // 查询详细用量明细（GET /api/stats/usage?dimension=&page=&pageSize=）
+// BugFix（2026-12-04 生产巡检连带发现）：原代码引用未声明变量 isAdmin → 每次请求必抛
+// ReferenceError → 该端点从未可用（恒 500，smoke 未覆盖故漏网）。且本文件 router.use(auth,
+// adminOnly) 已全路由管理员化，非管理员按 username 过滤的分支本就不可达——直接删除死分支。
 router.get('/usage', auth, (req, res) => {
   const { dimension, dimension_key, since, until, page = 1, pageSize = 50 } = req.query;
   let sql = 'SELECT * FROM usage_records WHERE 1=1';
@@ -235,7 +241,6 @@ router.get('/usage', auth, (req, res) => {
   if (dimension_key) { sql += ' AND dimension_key=?'; args.push(dimension_key); }
   if (since) { sql += ' AND created_at >= ?'; args.push(since); }
   if (until) { sql += ' AND created_at < ?'; args.push(until); }
-  if (!isAdmin) { sql += ' AND username=?'; args.push(req.user.username); }
   const total = dal.getq(`SELECT COUNT(*) c FROM usage_records WHERE 1=1${dimension?' AND dimension=?':''}`, [...(dimension?[dimension]:[])]).c;
   const rows = dal.q(sql + ' ORDER BY id DESC LIMIT ? OFFSET ?', [...args, +pageSize, (+page - 1) * +pageSize]);
   res.json({ code: 0, data: { list: rows, total, page: +page, pageSize: +pageSize } });

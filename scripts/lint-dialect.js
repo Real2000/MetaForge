@@ -217,6 +217,31 @@ function main() {
   }
   console.log('IS 参数化比较方言守卫（2026-12-04）：0 违规');
 
+  // ---- BugFix 守卫（2026-12-04）：星号投影与聚合混用（方言差异第六类）----
+  // 背景：stats 用量汇总的投影写法为「全部列 + 聚合列」+ GROUP BY——sqlite 宽容（非聚合列取任意
+  // 行值），PG/金仓严格拒绝（非聚合列必须入 GROUP BY）→ 云上 PG 全量 500，smoke 走 sqlite 无法
+  // 暴露。修复范式：显式列（group key + 聚合值），见 stats.js /usage/summary（2026-12-04 提交）。
+  // 判定规则：星号投影后同语句内出现聚合函数（SUM/COUNT/AVG/MIN/MAX/TOTAL/GROUP_CONCAT 带括号）
+  // 或 GROUP BY 子句即命中；语句边界为引号/分号（跨字面量拼接不追认，属本守卫已知的盲区，
+  // 由 smoke 的端点级回归断言补位）。带聚合的查询一律禁止星号投影。
+  // 注释书写纪律：同 IS 守卫——注释里勿出现可被本正则命中的示例字面量。
+  const STAR_AGG = /SELECT\s+\*[^;'`]*?(?:\bGROUP\s+BY\b|\b(?:SUM|COUNT|AVG|MIN|MAX|TOTAL|GROUP_CONCAT)\s*\()/i;
+  const starAggViolations = [];
+  for (const f of files) {
+    const rel = path.relative(ROOT, f).split(path.sep).join('/');
+    const text = fs.readFileSync(f, 'utf8');
+    const m = text.match(STAR_AGG);
+    if (m) starAggViolations.push(rel + '（' + (m[0].replace(/\s+/g, ' ').trim().slice(0, 60) + '…') + '）');
+  }
+  if (starAggViolations.length) {
+    console.error('\n==== 星号投影聚合守卫失败（2026-12-04）====');
+    console.error('带聚合函数的查询禁止星号投影（PG/金仓要求非聚合列入 GROUP BY，sqlite 之外的轨道必炸）：');
+    for (const v of starAggViolations) console.error(`  ✗ ${v}`);
+    console.error('修复范式：显式列出 group key 与聚合列（见 stats.js /usage/summary，2026-12-04）。');
+    process.exit(1);
+  }
+  console.log('星号投影聚合守卫（2026-12-04）：0 违规');
+
   if (unregistered.length) {
     console.error(`\n==== 方言审计门禁失败：${unregistered.length} 项 warning 未登记替代方案 ====`);
     console.error('请在 scripts/dialect-baseline.json 的 alternatives 补充替代说明（或修复该构造后重跑）。');

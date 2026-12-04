@@ -829,6 +829,8 @@ function t(name, fn) {
       assert.ok(/downgrades（已确认降级，非阻塞）/.test(out), '降级清单应单独报告（FTS5/vec0 跳过登记）');
       // TECH-01（2026-12-03）：JSON 函数族守卫在位（wf-templates json_each 云端 PG 暴露的防回归）
       assert.ok(/JSON 函数族方言守卫（TECH-01）：0 违规/.test(out), 'JSON 函数族守卫应通过且输出在案');
+      // 星号投影守卫（2026-12-04）：stats 用量汇总云上 PG 全量 500 的防回归（方言债第六类）
+      assert.ok(/星号投影聚合守卫（2026-12-04）：0 违规/.test(out), '星号投影聚合守卫应通过且在案');
     });
 
     await t('TECH-01：wf-templates JSON 节点计数方言分支——sqlite json_each ↔ jsonb_array_length 双轨可判', async () => {
@@ -7148,6 +7150,56 @@ function t(name, fn) {
         // 普通用户 → 403（stats 路由 adminOnly）
         const u403 = await jfetch('/api/stats/dept-cost', {}, userTok);
         assert.ok(u403.status === 403 || (u403.j && u403.j.code === 403), '普通用户应被拒（403）：' + JSON.stringify({ s: u403.status, j: u403.j }));
+      } finally {
+        try { child.kill('SIGTERM'); } catch { }
+        try { child.kill('SIGKILL'); } catch { }
+      }
+    });
+
+    // ===== BugFix 回归（2026-12-04 生产 PG 巡检）：stats 用量接口 + 非数字 ID 友好 404 =====
+    // 事故复盘：① /stats/usage 原引用未声明变量 isAdmin → ReferenceError 恒 500（本测在 sqlite 轨道
+    // 直接复现该抛错路径）；② /stats/usage/summary 的星号投影+聚合在 PG 炸（PG 侧由 lint 星号投影
+    // 守卫防回归，本测守 sqlite 轨道的 API 契约不破）；③ /knowledge/<非数字>/files 在 PG 由桥把
+    // 22P02 对齐为空结果（本测守「查无此行→404 友好提示」的端到端语义，双方言一致）。
+    await t('BF-1204 HTTP：GET /api/stats/usage* 可用 + /api/knowledge/<非数字>/files 友好 404', async () => {
+      const { spawn } = require('child_process');
+      const adminId = db.prepare("SELECT id FROM users WHERE username='admin'").get().id;
+      const adminTok = sign({ uid: adminId, exp: Date.now() + 3600000 });
+      const port = 39000 + Math.floor(Math.random() * 1000);
+      const base = `http://127.0.0.1:${port}`;
+      const child = spawn(process.execPath, ['server.js'], {
+        cwd: path.join(__dirname, '..'),
+        env: { ...process.env, PORT: String(port), AGENT_DATA_DIR: process.env.AGENT_DATA_DIR },
+        stdio: 'ignore',
+      });
+      const jfetch = async (p, opts = {}, tok) => {
+        const r = await fetch(base + p, { ...opts, headers: { 'Content-Type': 'application/json', ...(tok ? { Authorization: 'Bearer ' + tok } : {}) } });
+        let j = null; try { j = await r.json(); } catch { }
+        return { status: r.status, j };
+      };
+      try {
+        let up = false;
+        for (let i = 0; i < 50 && !up; i++) {
+          await new Promise(r2 => setTimeout(r2, 200));
+          try { up = (await fetch(base + '/api/health')).ok; } catch { }
+        }
+        assert.ok(up, 'BF-1204 HTTP 子进程应在 10s 内就绪');
+        // ① 明细接口：修复前 isAdmin 未声明必抛 ReferenceError → 全局错误处理 500——本断言即复现锚点
+        const list = await jfetch('/api/stats/usage', {}, adminTok);
+        assert.strictEqual(list.j && list.j.code, 0, '用量明细应可用（原 isAdmin 未声明恒 500）：' + JSON.stringify(list.j));
+        assert.ok(Array.isArray(list.j.data.list) && typeof list.j.data.total === 'number', '明细应含 list/total 结构');
+        // ② 汇总接口：API 契约（summary 数组 + grandTotal 数值字段）。PG 炸点是星号投影，由 lint 守卫防
+        const sum = await jfetch('/api/stats/usage/summary', {}, adminTok);
+        assert.strictEqual(sum.j && sum.j.code, 0, '用量汇总应可用：' + JSON.stringify(sum.j).slice(0, 160));
+        assert.ok(Array.isArray(sum.j.data.summary), '汇总应为数组（每行 = dimension + 聚合列）');
+        assert.ok(sum.j.data.grandTotal && typeof sum.j.data.grandTotal.tokens === 'number' && typeof sum.j.data.grandTotal.cost === 'number', 'grandTotal 应含 tokens/count/cost 数值字段');
+        // ③ 非数字知识库 id：查无此行 → 404 友好提示（PG 由桥对齐 sqlite 空结果语义，绝不能裸吐驱动报错）
+        const bad = await jfetch('/api/knowledge/not-a-number/files', {}, adminTok);
+        assert.strictEqual(bad.j && bad.j.code, 404, '非数字 id 应 404（查无此行语义）：' + JSON.stringify(bad.j).slice(0, 120));
+        assert.ok(/知识库不存在/.test((bad.j && bad.j.msg) || ''), '404 应带人话提示');
+        // ④ 数字但不存在 → 404 同语义（回归锚定：桥层改动不改变正常 miss 行为）
+        const miss = await jfetch('/api/knowledge/999999/files', {}, adminTok);
+        assert.strictEqual(miss.j && miss.j.code, 404, '数字 miss 应回 404 而非 500');
       } finally {
         try { child.kill('SIGTERM'); } catch { }
         try { child.kill('SIGKILL'); } catch { }
