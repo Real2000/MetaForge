@@ -25,6 +25,20 @@ router.get('/', (req, res) => {
   res.json({ code: 0, data: tenantLib.listTenants() });
 });
 
+// 管理员用户名查重（开通租户弹窗前置防呆；须置于 /:id 之前，否则被 detail 路由吞掉）
+router.get('/check-username', (req, res) => {
+  const uname = String((req.query && req.query.username) || '').trim();
+  if (!uname) return res.json({ code: 400, msg: '缺少 username 参数' });
+  const dup = dal.getq('SELECT id FROM users WHERE username=?', [uname]);
+  if (!dup) return res.json({ code: 0, data: { taken: false, suggestion: null } });
+  let suggestion = null;
+  for (let i = 2; i <= 30 && !suggestion; i++) {
+    const cand = `${uname}${i}`;
+    if (cand.length <= 20 && !dal.getq('SELECT id FROM users WHERE username=?', [cand])) suggestion = cand;
+  }
+  res.json({ code: 0, data: { taken: true, suggestion }, msg: `用户名「${uname}」已被占用（平台用户名全局唯一）` });
+});
+
 // 单租户详情
 router.get('/:id', (req, res) => {
   const t = tenantLib.getTenant(Number(req.params.id));
@@ -37,7 +51,7 @@ router.get('/:id', (req, res) => {
 router.post('/', (req, res) => {
   const { name, plan, adminUsername, adminPassword, adminNickname, note } = req.body || {};
   const r = tenantLib.createTenant({ name, plan, adminUsername, adminPassword, adminNickname, note });
-  if (!r.ok) return res.json({ code: 400, msg: r.msg });
+  if (!r.ok) return res.json({ code: 400, msg: r.msg, data: { suggestion: r.suggestion || null } }); // suggestion：用户名冲突时的可用替代名（前端一键填充）
   audit(req.user.username, '开通租户', `${name}（管理员 ${r.adminUsername}，plan=${plan || 'free'}）`, req.ip);
   res.json({ code: 0, data: { id: r.tenantId, adminUsername: r.adminUsername }, msg: '租户已开通' });
 });

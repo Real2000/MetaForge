@@ -46,7 +46,16 @@ function createTenant({ name, plan, adminUsername, adminPassword, adminNickname,
   if (pwdErr) return { ok: false, msg: '管理员' + pwdErr };
   const planName = String(plan || 'free').slice(0, 20);
   const dup = dal.getq('SELECT id FROM users WHERE username=?', [uname]);
-  if (dup) return { ok: false, msg: '用户名已存在（平台用户名全局唯一）' };
+  if (dup) {
+    // 体验优化（2026-12-04）：冲突时给出可用替代名（admin→admin2/admin3…），
+    // 否则用户只知道「已存在」却不知改成什么——实测用户拿 admin 开新租户被拦后无从下手
+    let suggestion = '';
+    for (let i = 2; i <= 30 && !suggestion; i++) {
+      const cand = `${uname}${i}`;
+      if (cand.length <= 20 && !dal.getq('SELECT id FROM users WHERE username=?', [cand])) suggestion = cand;
+    }
+    return { ok: false, msg: `用户名「${uname}」已被占用（平台用户名全局唯一）${suggestion ? `，建议使用：${suggestion}` : ''}`, suggestion };
+  }
 
   try {
     const tid = db.transaction(() => {

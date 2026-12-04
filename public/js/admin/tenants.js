@@ -91,13 +91,36 @@ export async function render(el) {
       body: `
         <div class="form-row"><label>${t('租户名称')} *</label><input class="input" id="tName" placeholder="${t('如：XX 科技有限公司')}"></div>
         <div class="form-row"><label>${t('套餐')}</label><input class="input" id="tPlan" value="free" placeholder="free / pro / enterprise"></div>
-        <div class="form-row"><label>${t('首个管理员用户名')} *</label><input class="input" id="tAdmin" placeholder="${t('3~20 位字母/数字/下划线')}"></div>
+        <div class="form-row"><label>${t('首个管理员用户名')} *</label><input class="input" id="tAdmin" placeholder="${t('3~20 位字母/数字/下划线（全平台唯一，不能与现有用户重名）')}"></div>
         <div class="form-row"><label>${t('管理员初始密码')} *</label><input class="input" id="tPwd" type="password" placeholder="${t('至少 6 位，避开常见弱口令')}"></div>
-        <div class="form-row"><label>${t('备注')}</label><input class="input" id="tNote" placeholder="${t('选填')}"></div>`,
-      foot: `<button class="btn" data-cancel>${t('取消')}</button><button class="btn primary" data-ok>${t('开通')}</button>`,
+        <div class="form-row"><label>${t('备注')}</label><input class="input" id="tNote" placeholder="${t('选填')}"></div>
+        <div id="tErr" style="display:none;margin-top:4px"></div>`,
+      foot: `<button class="btn" data-cancel>${t('取消')}</button><button class="btn primary" data-ok id="tOkBtn">${t('开通')}</button>`,
       onMount(mask, close) {
         mask.querySelector('[data-cancel]').onclick = () => close();
+        // 表单内错误提示（比 toast 更贴近操作现场；有建议名时一键填充，省去用户猜）
+        const showErr = (msg, suggestion) => {
+          const box = mask.querySelector('#tErr');
+          box.style.display = '';
+          box.innerHTML = `<div style="background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:10px;padding:10px 14px;font-size:12.5px;line-height:1.7">✖ ${esc(msg)}${suggestion ? ` <button class="btn sm" id="tUseSug" style="margin-left:8px">${t('使用')} ${esc(suggestion)}</button>` : ''}</div>`;
+          if (suggestion) box.querySelector('#tUseSug').onclick = () => {
+            mask.querySelector('#tAdmin').value = suggestion;
+            box.style.display = 'none';
+          };
+        };
+        // 用户名输入防呆：失焦即查重（不必等提交才被拦）
+        mask.querySelector('#tAdmin').onblur = async () => {
+          const v = mask.querySelector('#tAdmin').value.trim();
+          if (!v) return;
+          try {
+            const j = await api('/tenants/check-username?username=' + encodeURIComponent(v));
+            if (j.data && j.data.taken) showErr(j.msg || `${t('用户名已被占用')}`, j.data.suggestion);
+          } catch { /* 预检失败静默：提交时后端仍会拦 */ }
+        };
         mask.querySelector('[data-ok]').onclick = async () => {
+          const btn = mask.querySelector('#tOkBtn');
+          if (btn.disabled) return; // 防抖：慢响应期间防双击出双 toast
+          btn.disabled = true;
           const body = {
             name: mask.querySelector('#tName').value.trim(),
             plan: mask.querySelector('#tPlan').value.trim() || 'free',
@@ -110,7 +133,10 @@ export async function render(el) {
             toast(j.msg || t('租户已开通'));
             close();
             await load(); await loadAudit();
-          } catch (e) { toast(e.message, 'err'); }
+          } catch (e) {
+            showErr(e.message, (e.data && e.data.suggestion) || null);
+            btn.disabled = false;
+          }
         };
       },
     });
