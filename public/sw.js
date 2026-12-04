@@ -11,7 +11,7 @@
  *   （即任何会被 STATIC_CACHE 缓存的资源变更），发版前必须 bump SW_VERSION，否则用户端拿旧缓存。
  * 提交前自检：git diff --name-only HEAD~1 | grep -E '^public/(js|css|vendor|sw\.js|index\.html)' 命中则必须改本常量。
  */
-const SW_VERSION = 'm5-v1'; // 2026-12-04 bump：全站体验升级批次A+B（顶栏移动端/输入区/对比度/微字号，静态资源须 bump）
+const SW_VERSION = 'm5-v2'; // 2026-12-04 bump2：SSO 表单占位域防呆 + 报错指引（sso.js/i18n.js 变更，静态资源须 bump）
 const STATIC_CACHE = `ap-static-${SW_VERSION}`;
 const NEVER_CACHE = [/^\/api\//, /\/sse/, /\/stream/, /\/files\/download/, /\?[^\s]*download/];
 

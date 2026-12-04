@@ -43,7 +43,13 @@ async function assertPublicHttpUrl(rawUrl) {
   const ips = /^\d+\.\d+\.\d+\.\d+$/.test(host)
     ? [host]
     : (await dns.promises.lookup(host, { all: true }).catch(() => [])).map(r => r.address);
-  if (!ips.length) throw new Error(`域名解析失败：${host}`);
+  if (!ips.length) {
+    // 报错升级（2026-12-04）：example/test 等文档保留域照抄占位符是高频误用，区分场景给指引
+    const isDocDomain = /\.(example|invalid|test)\.(com|net|org)$/i.test(host) || /^your[-.]/i.test(host);
+    throw new Error(isDocDomain
+      ? `域名 ${host} 是文档示例域名（全球不解析），请替换为真实可访问的域名`
+      : `域名解析失败：${host}（该域名在公网 DNS 查不到记录，请检查拼写或确认内网域名场景联系管理员设置 AGENT_FETCH_ALLOW_PRIVATE）`);
+  }
   for (const ip of ips) {
     if (ipIsPrivate(ip)) throw new Error(`安全策略拒绝访问内网/本机地址（${host} → ${ip}）。如需访问内网地址，请管理员设置环境变量 AGENT_FETCH_ALLOW_PRIVATE=1 后重启服务`);
   }

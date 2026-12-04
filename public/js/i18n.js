@@ -52,6 +52,10 @@ const EN = {
   '热重载': 'Reload',
   '复制指纹': 'Copy fingerprint',
   '保存域名': 'Save domain',
+  // SSO 占位域防呆（2026-12-04）
+  '你的 IdP 真实域名，如 https://sso.你的公司.com/realms/main': 'Your real IdP domain, e.g. https://sso.yourcompany.com/realms/main',
+  '注意：必须是真实可访问的 IdP 域名（示例域名会被安全校验拒绝）': 'Must be a real reachable IdP domain (example domains are rejected by the security check)',
+  '用的是示例域名，请替换为你们 IdP 的真实域名（如 https://sso.公司域名.com）': 'uses an example domain; replace it with your real IdP domain (e.g. https://sso.company.com)',
   // 体验升级批次A（2026-12-04）
   '问我任何问题…': 'Ask me anything…',
   '还没有会话': 'No conversations yet',
@@ -2923,7 +2927,6 @@ const EN = {
   '显示名称': 'Display name',
   '登录按钮上的文案，如 企业账号登录': 'Text on the login button, e.g. Enterprise Account Login',
   'Issuer（签发方地址）': 'Issuer URL',
-  '如 https://sso.example.com/realms/main': 'e.g. https://sso.example.com/realms/main',
   'Client ID *': 'Client ID *',
   'Client Secret *': 'Client Secret *',
   '已加密存储，留空则保持不变': 'Stored encrypted; leave blank to keep unchanged',

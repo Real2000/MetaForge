@@ -84,7 +84,8 @@ export async function render(el) {
           <div><label style="font-size:12px;color:var(--text-3)">${t('显示名称')}</label>
             <input id="fDisplay" class="input" style="width:100%" value="${esc(p?.display_name || '')}" placeholder="${t('登录按钮上的文案，如 企业账号登录')}"></div>
           <div style="grid-column:1/3"><label style="font-size:12px;color:var(--text-3)">${t('Issuer（签发方地址）')}</label>
-            <input id="fIssuer" class="input" style="width:100%" value="${esc(p?.issuer || '')}" placeholder="${t('如 https://sso.example.com/realms/main')}"></div>
+            <input id="fIssuer" class="input" style="width:100%" value="${esc(p?.issuer || '')}" placeholder="${t('你的 IdP 真实域名，如 https://sso.你的公司.com/realms/main')}">
+            <div style="font-size:11px;color:var(--text-3)">${t('注意：必须是真实可访问的 IdP 域名（示例域名会被安全校验拒绝）')}</div></div>
           <div><label style="font-size:12px;color:var(--text-3)">${t('Client ID *')}</label>
             <input id="fCid" class="input" style="width:100%" value="${esc(p?.client_id || '')}"></div>
           <div><label style="font-size:12px;color:var(--text-3)">${t('Client Secret *')}</label>
@@ -117,6 +118,14 @@ export async function render(el) {
           if (!body.name) return toast(t('唯一标识不能为空'), 'err');
           if (!body.client_id || !body.client_secret) return toast(t('Client ID 与 Client Secret 为必填项'), 'err');
           if (!body.authorization_url || !body.token_url) return toast(t('授权端点与令牌端点为必填项'), 'err');
+          // 输入防呆（2026-12-04）：example/占位域名是文档保留域（全球不解析），
+          // 照抄占位符必被 SSRF 校验拦「域名解析失败」——前端提前拦并给出人话指引
+          const urlFields = [['issuer', body.issuer], ['authorization_url', body.authorization_url], ['token_url', body.token_url], ['userinfo_url', body.userinfo_url]];
+          for (const [k, v] of urlFields) {
+            if (v && /\b(example|test|invalid)\.(com|net|org)\b|your[-.]?(idp|sso|company)/i.test(v)) {
+              return toast(t('字段') + ' ' + k + ' ' + t('用的是示例域名，请替换为你们 IdP 的真实域名（如 https://sso.公司域名.com）'), 'err');
+            }
+          }
           try {
             const j = isNew
               ? await api('/auth/sso', { method: 'POST', body })
