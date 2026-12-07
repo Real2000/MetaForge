@@ -49,13 +49,18 @@ export async function render(box) {
     <div id="desktopTemplates" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px">${t('加载场景模板…')}</div>
   </div>`;
 
-  // 安装包下载（fetch 探测 + blob 触发）——404/网络错误走人话提示，不再让浏览器吞下 installer.json
+  // 安装包下载（fetch 探测 + 流式进度 + blob 触发）——404/网络错误走人话提示，不再让浏览器吞下 installer.json。
+  // 进度反馈（2026-12-07 v3）：40MB 包走公网约 1 分钟，静态"准备中"会被用户当成卡死
+  //（用户实测反馈）；ReadableStream 分块计数实时更新按钮文案。Safari<14.1 等无流式 API 的浏览器
+  // 降级为一次性 blob（无进度但功能等价）。
   async function downloadInstaller(fmt) {
     const FILENAME = fmt === 'zip' ? 'TeleAgent助手.zip' : 'TeleAgent助手.dmg';
-    let btn;
+    const LABEL = fmt === 'zip' ? t('备用 .zip') : '⬇️ ' + t('下载安装包（Mac .dmg）');
+    const btn = box.querySelector(fmt === 'zip' ? '#dlZipBtn' : '#dlDmgBtn');
+    if (!btn || btn.disabled) return; // 防重复点击
+    btn.disabled = true;
     try {
-      btn = box.querySelector(fmt === 'zip' ? '#dlZipBtn' : '#dlDmgBtn');
-      if (btn) { btn.disabled = true; btn.textContent = '⏳ ' + t('准备中…'); }
+      btn.textContent = '⏳ ' + t('准备中…');
       const res = await fetch('/api/localbridge/installer?fmt=' + (fmt || 'dmg'));
       if (!res.ok) {
         // 接口按 REST 错误码返回 JSON（404=未构建等）——读出来给人话
@@ -63,7 +68,30 @@ export async function render(box) {
         try { const j = await res.json(); if (j && j.msg) msg = j.msg; } catch { }
         throw new Error(msg);
       }
-      const blob = await res.blob();
+      let blob;
+      if (res.body && typeof res.body.getReader === 'function') {
+        const total = +res.headers.get('Content-Length') || 0;
+        const reader = res.body.getReader();
+        const chunks = [];
+        let loaded = 0;
+        let lastPaint = 0;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          loaded += value.length;
+          const now = Date.now();
+          if (now - lastPaint > 400) { // 400ms 节流重绘，避免高频 read 打爆 DOM
+            lastPaint = now;
+            btn.textContent = total
+              ? `⬇️ ${t('下载中')} ${Math.min(99, Math.round(loaded / total * 100))}%（${(loaded / 1048576).toFixed(0)}/${(total / 1048576).toFixed(0)}MB）`
+              : `⬇️ ${t('下载中')} ${(loaded / 1048576).toFixed(0)}MB`;
+          }
+        }
+        blob = new Blob(chunks);
+      } else {
+        blob = await res.blob(); // 老浏览器降级：一次性读完（无进度反馈）
+      }
       if (blob.size < 1024 * 100) throw new Error(t('安装包异常（体积过小），请联系管理员')); // DMG 应数十 MB，防御性校验
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -71,11 +99,12 @@ export async function render(box) {
       document.body.appendChild(a);
       a.click();
       setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
-      toast(t('开始下载') + '：' + FILENAME + `（${(blob.size / 1024 / 1024).toFixed(1)} MB）`);
+      toast(t('下载完成') + '：' + FILENAME + `（${(blob.size / 1048576).toFixed(1)} MB）` + t('，请从 DMG 安装'));
     } catch (e) {
       toast(t('安装包暂不可用') + '：' + e.message, 'err');
     } finally {
-      if (btn) { btn.disabled = false; btn.textContent = (fmt === 'zip' ? '' : '⬇️ ') + (fmt === 'zip' ? t('备用 .zip') : t('下载安装包（Mac .dmg）')); }
+      btn.disabled = false;
+      btn.textContent = LABEL;
     }
   }
   const dmgBtn = box.querySelector('#dlDmgBtn');
