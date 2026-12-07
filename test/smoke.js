@@ -1331,6 +1331,16 @@ function t(name, fn) {
     });
     assert.ok(!v.fabricated, '无成功声称不应触发');
   });
+  // BugFix（2026-12-07 17:39 事故）：delete op 三端注册（产品无删除能力曾致模型编造「已成功删除」）
+  await t('delete op：白名单/档位/schema 注册一致性', () => {
+    const lb = require('../src-server/routes/localbridge');
+    assert.ok(lb.OPS_WHITELIST.includes('delete'), 'delete 应在 OPS_WHITELIST');
+    assert.ok(lb.TIER_OPS.standard.includes('delete'), 'delete 应归 standard（废纸篓式可恢复，与 mkdir/rename 同级）');
+    assert.ok(lb.opAllowedForTier('delete', 'standard'), 'standard 档应允许 delete');
+    assert.ok(!lb.opAllowedForTier('delete', 'readonly'), 'readonly 档应拒绝 delete');
+    const extra = require('../src-server/lib/tools-extra');
+    assert.ok(extra.local_exec.schema.function.parameters.properties.op.enum.includes('delete'), 'schema enum 应含 delete');
+  });
   await t('扩展工具注册：TOOL_DEFS 合并后共 27 个（+browser_use U1-4）', () => {
     const need = ['db_query', 'db_chart', 'web_search', 'web_fetch', 'stock_quote', 'export_word', 'tts', 'doc_review', 'run_code', 'local_exec', 'create_task'];
     need.forEach(n => assert.ok(tools.TOOL_DEFS[n], `缺少工具 ${n}`));

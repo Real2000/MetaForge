@@ -32,6 +32,10 @@ const OPS_WHITELIST = ['mkdir', 'list_dir', 'open_app', 'notify',
   // 用户对话改名需求被模型拿 file_patch 场外发挥报 EISDIR。归 standard（结构写：改路径不动内容，与 mkdir 同级）；
   // 桥端 case 拒绝覆盖已存在 dest（POSIX rename 静默覆盖目标，须显式防呆）
   'rename',
+  // BugFix（2026-12-07 17:39 事故）：删除——用户「删除文件夹」需求无对应 op（模型被迫编造「已成功删除」）。
+  // 归 standard（结构写）；桥端实现为移入 ~/.Trash 废纸篓（可恢复、纯 fs 无需 Apple Events 授权），
+  // 同名自动加时间戳后缀，拒绝删 HOME 本身。
+  'delete',
 ];
 
 // ---------------- D1-1 三档权限模型（设备级能力上限，唯一权威源） ----------------
@@ -40,7 +44,7 @@ const OPS_WHITELIST = ['mkdir', 'list_dir', 'open_app', 'notify',
 const TIER_ORDER = { readonly: 0, standard: 1, full: 2 };
 const TIER_OPS = {
   readonly: ['list_dir', 'file_read', 'file_diff', 'clipboard_read', 'window_list', 'screenshot'],
-  standard: ['mkdir', 'rename', 'open_app', 'notify', 'window_focus', 'file_write', 'file_backup', 'file_patch', 'file_restore'],
+  standard: ['mkdir', 'rename', 'delete', 'open_app', 'notify', 'window_focus', 'file_write', 'file_backup', 'file_patch', 'file_restore'],
   full: ['key_type', 'mouse_click', 'clipboard_write', 'terminal', 'run_python'],
 };
 const TIERS = ['readonly', 'standard', 'full'];

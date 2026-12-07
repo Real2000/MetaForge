@@ -994,7 +994,7 @@ const local_exec = {
     function: {
       name: 'local_exec',
       description: '操作用户已配对的本地电脑（需用户安装「TeleAgent 智能体平台助手」客户端并配对）。' +
-        '支持 20 种白名单操作（受设备三档权限上限约束：只读/标准/全权）。' +
+        '支持 21 种白名单操作（受设备三档权限上限约束：只读/标准/全权）。' +
         '文件类：mkdir（在用户主目录内创建/确认文件夹，target 为相对路径如 "Desktop/新项目"）、' +
         'rename（重命名或移动文件/文件夹：target 现路径，dest 新路径；若仅改名则 target/dest 同目录，若跨目录则同时完成移动；不会覆盖已存在目标），' +
         'list_dir（列目录，返回名称与类型）、' +
@@ -1015,12 +1015,12 @@ const local_exec = {
         parameters: {
           type: 'object',
           properties: {
-            op: { type: 'string', enum: ['mkdir', 'list_dir', 'rename', 'open_app', 'notify',
+            op: { type: 'string', enum: ['mkdir', 'list_dir', 'rename', 'delete', 'open_app', 'notify',
                 'screenshot', 'clipboard_read', 'clipboard_write', 'key_type', 'mouse_click',
                 'window_list', 'window_focus', 'file_read', 'file_write',
                 'file_backup', 'file_diff', 'file_patch', 'file_restore', 'terminal', 'run_python'
               ], description: '操作类型' },
-            target: { type: 'string', description: 'mkdir/list_dir/rename 用：相对用户主目录的路径（rename 为待改名的原路径）；禁止绝对路径与路径穿越' },
+            target: { type: 'string', description: 'mkdir/list_dir/rename/delete 用：相对用户主目录的路径（rename 为原路径，delete 为待删除路径）；禁止绝对路径与路径穿越' },
             dest: { type: 'string', description: 'rename 用：改名/移动后的新相对路径（新名字或新位置）' },
             app: { type: 'string', description: 'open_app 用：应用名' },
             text: { type: 'string', description: 'notify/clipboard_write/key_type 用：通知、写入或输入内容（≤2000 字）' },
@@ -1068,6 +1068,9 @@ const local_exec = {
     if (op === 'rename') { // BugFix（2026-12-07）：改名/移动；target 必填（清洗）
       params.target = String(args.target || '').slice(0, 500);
       params.dest = String(args.dest || '').slice(0, 500);
+    }
+    if (op === 'delete') { // BugFix（2026-12-07 17:39）：删除（废纸篓式可恢复）；仅 target，多余字段不进桥
+      params.target = String(args.target || '').slice(0, 500);
     }
     if (op === 'open_app') params.app = String(args.app || '').slice(0, 60);
     if (op === 'notify') params.text = String(args.text || '').slice(0, 200);

@@ -57,6 +57,11 @@ function verifyLocalClaim({ userText, assistantText, toolTrace } = {}) {
   const claimed = CLAIM_RE.test(text);
 
   const fabricated = !anyToolOk && imperative && claimed;
+  // 可观测性（2026-12-07 17:39 事故反查教训）：管线接线曾疑失效——本日志让核实器在对话管线中的
+  // 实际入参/三闸门判定随时可从 docker logs 复核，不再依赖间接推断。AGENT_CLAIM_VERIFY_DEBUG=0 可关。
+  if (process.env.AGENT_CLAIM_VERIFY_DEBUG !== '0') {
+    try { console.log(`[claim-verify] fabricated=${fabricated} toolOk=${anyToolOk} imperative=${imperative} claimed=${claimed} traceLen=${trace.length} user="${user.slice(0, 30)}"`); } catch { /* 日志失败不影响判定 */ }
+  }
   return {
     fabricated,
     reason: fabricated

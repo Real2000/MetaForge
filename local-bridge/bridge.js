@@ -49,7 +49,7 @@ function loadConfig() {
 const CFG = loadConfig();
 
 // D2-3 桌面端升级通道：客户端版本号（随发布包递增；自动更新据此与平台发布清单比对）
-const BRIDGE_VERSION = '1.0.3'; // 1.0.3（2026-12-07）：macOS TCC 权限拒绝人话化（EPERM/EACCES → 可操作指引，随任务结果回推）；1.0.2（2026-12-07）：新增 rename op（重命名/移动，standard 档；防呆：拒绝覆盖已存在目标）；1.0.1（2026-12-07）：默认平台地址改公网域名 metaforge.club（ICP 备案通过、域名正式上线）
+const BRIDGE_VERSION = '1.0.4'; // 1.0.4（2026-12-07 17:39 事故）：新增 delete op（废纸篓式可恢复删除）；1.0.3（2026-12-07）：macOS TCC 权限拒绝人话化；1.0.2（2026-12-07）：新增 rename op（重命名/移动，防覆盖防呆）
 
 // ---------- 日志（追加写，轮转保护：>5MB 截断） ----------
 function log(...a) {
@@ -70,7 +70,7 @@ const BACKUP_DIR = path.join(CONF_DIR, 'backups'); // D1-1：写前备份存放�
 const TIER_ORDER = { readonly: 0, standard: 1, full: 2 };
 const TIER_OPS = {
   readonly: ['list_dir', 'file_read', 'file_diff', 'clipboard_read', 'window_list', 'screenshot'],
-  standard: ['mkdir', 'rename', 'open_app', 'notify', 'window_focus', 'file_write', 'file_backup', 'file_patch', 'file_restore'],
+  standard: ['mkdir', 'rename', 'delete', 'open_app', 'notify', 'window_focus', 'file_write', 'file_backup', 'file_patch', 'file_restore'],
   full: ['key_type', 'mouse_click', 'clipboard_write', 'terminal', 'run_python'],
 };
 function allowedOps(tier) {
@@ -166,6 +166,22 @@ async function runOp(op, params, opts = {}) {
       if (dst.startsWith(src + path.sep)) throw new Error('新路径不能位于原路径内部（不能把自己移进自己里面）');
       fs.renameSync(src, dst);
       return { ok: true, data: { from: src, to: dst, renamed: true } };
+    }
+    // BugFix（2026-12-07 17:39 事故）：删除——产品无 delete op 时用户「删除文件夹」被模型编造
+    // 「已成功删除」。废纸篓式安全删除：同卷 rename 到 ~/.Trash（纯 fs 无需 Apple Events/
+    // TCC 授权，Finder 废纸篓可直接恢复）；同名加时间戳后缀防覆盖。防呆三条：①拒绝删除主
+    // 目录本身（safeJoin(HOME,'') 会解析到 HOME）；②源不存在报错；③safeJoin 卡主目录
+    // 边界与 Library 保护区（与 rename 同防线）。
+    case 'delete': {
+      const src = safeJoin(HOME, P.target);
+      if (src === HOME) throw new Error('拒绝删除用户主目录本身（target 不能为空/根）');
+      if (!fs.existsSync(src)) throw new Error(`待删除的路径不存在：${P.target}`);
+      const trash = path.join(HOME, '.Trash');
+      fs.mkdirSync(trash, { recursive: true });
+      let dst = path.join(trash, path.basename(src));
+      if (fs.existsSync(dst)) dst = path.join(trash, `${path.basename(src)}-${Date.now()}`); // 废纸篓同名防覆盖
+      fs.renameSync(src, dst);
+      return { ok: true, data: { from: src, trashed_to: dst, recoverable: true, note: '已移入废纸篓，可在废纸篓中恢复' } };
     }
     case 'list_dir': {
       const dir = safeJoin(HOME, P.target || '.');

@@ -1325,6 +1325,9 @@ router.post('/stream', async (req, res) => {
     });
     let genMeta = null;
     let stopped = false; // P5.29：用户点了「停止生成」（客户端断连 → ac.abort 中断模型流，已生成部分照常落库）
+    let genDone = false; // ⑤（2026-12-07 17:39 事故）：生成本体是否完整——核实器改为按此判定而非 ！stopped：
+    // 用户「发出指令后立刻切窗去看结果」（17:39 实锤：秒回完成+前端断开→stopped=true）会误跳核实；
+    // 生成完整的文本（无论连接断否）必判——警告随消息落库，用户回看历史可见。
     // P1-6 会话检查点 v2：每 ~200 字符节流 UPSERT 生成快照——断网/崩溃后重新打开会话可「继续生成」；
     // 仅本地模型链路（workflow/classifier 无逐字流，检查点意义小，靠 partial 落库兼容）
     let ckLastLen = 0;
@@ -1409,9 +1412,10 @@ router.post('/stream', async (req, res) => {
     // （任务表/审批表零记录）却回复「已成功重命名」。三闸门判定（无成功工具结果 × 用户执行
     // 委托 × 回复含成功声称）命中即：回复末尾追加人话核实提示（随消息落库与 done 事件下发，
     // 前端整体替换可见；历史携带→后续轮次模型自见警告）+ notice 即时提示。误伤防护：
-    // 状态询问（了吗/有没有/是否）不触发；用户主动停止的残句不判定（内容不完整）。
+    // 状态询问（了吗/有没有/是否）不触发；生成未完成的残句不判定（genDone）；断连但已生成
+    // 完整的文本必判（17:39 事故：用户秒回后立刻切窗看结果→stopped 误跳过核实）。
     let fabricNote = '';
-    if (!stopped) {
+    if (genDone) {
       try {
         const v = require('../lib/claim-verify').verifyLocalClaim({
           userText: chatInput || input,
