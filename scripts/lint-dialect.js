@@ -115,6 +115,50 @@ function warningSignature(msg) {
   return String(msg).split('：')[0].slice(0, 40); // 未知形态 → 前缀兜底（新类别显式暴露）
 }
 
+/**
+ * 值位置裸双引号 token 检测（第七类守卫核心，2026-12-07）。
+ * 判定：标识符形态的双引号 token，前置上下文（吃掉紧邻的空白/左括号/逗号后取末词）
+ * 是对象引用关键字（FROM/JOIN/BY/KEY 等）→ 合法标识符引用，放行；否则视为误写的
+ * 字符串字面量 → 命中（= 右侧 / VALUES 元组 / 标量函数参数 / IN 列表均为值位置）。
+ * 词法先行：①单引号字符串内容整体置空格（'' 双写转义不终止）——防 JSON 文本值内的
+ * 双引号键名被误判（localbridge.js poll 的 result JSON 实测暴露）；②"__EXPR__" 为提取器
+ * 模板插值占位符（动态表名/列名引用的运行时形态），非静态可判定，跳过交测试兜底。
+ */
+function findDoubleQuotedValueLiterals(sql) {
+  const hits = [];
+  let out = '';
+  let i = 0;
+  while (i < sql.length) {
+    const ch = sql[i];
+    if (ch === "'") { // 单引号字符串：内容与引号逐位置空格，保持位置对齐
+      out += ' ';
+      i++;
+      while (i < sql.length) {
+        if (sql[i] === "'" && sql[i + 1] === "'") { out += '  '; i += 2; continue; }
+        if (sql[i] === "'") { out += ' '; i++; break; }
+        out += ' ';
+        i++;
+      }
+      continue;
+    }
+    out += ch;
+    i++;
+  }
+  const re = /"([A-Za-z_][A-Za-z0-9_]*)"/g;
+  const REF_KEYWORDS = new Set(['FROM', 'JOIN', 'INTO', 'TABLE', 'ON', 'BY', 'USING', 'REFERENCES',
+    'CONSTRAINT', 'KEY', 'INDEX', 'CONFLICT', 'EXCLUDED', 'UPDATE', 'ALTER', 'CREATE', 'DROP',
+    'COLUMN', 'COLLATE', 'SELECT', 'RETURNING', 'DISTINCT', 'CASCADE', 'TRIGGER', 'VIEW']);
+  let m;
+  while ((m = re.exec(out))) {
+    if (m[1] === '__EXPR__') continue;
+    const before = out.slice(0, m.index).replace(/[\s(,]+$/, '');
+    const prevWord = ((before.match(/[A-Za-z_][A-Za-z0-9_]*$/) || [''])[0]).toUpperCase();
+    if (REF_KEYWORDS.has(prevWord)) continue;
+    hits.push(m[0]);
+  }
+  return hits;
+}
+
 /* ---------- 审计主流程 ---------- */
 
 function main() {
@@ -241,6 +285,29 @@ function main() {
     process.exit(1);
   }
   console.log('星号投影聚合守卫（2026-12-04）：0 违规');
+
+  // ---- BugFix 守卫（2026-12-07）：双引号字符串字面量（方言差异第七类）----
+  // 背景：SQLite 对值位置的裸双引号 token 有「标识符解析失败则回退字符串」的历史宽容，
+  // PG/dm/金仓严格按标准把双引号解析为标识符（列名）→ 云端 PG 报「列不存在」。线上已炸
+  // 两处：HITL 确认卡审批行 INSERT（tool_approvals 行插不进 → local_exec 等需确认的工具
+  // 在对话链路全灭，用户侧表现为「技术问题」）与会话分支历史查询 IFNULL 默认值；此前
+  // agents.js 还有一例（已修）。值位置（= 右侧 / VALUES 元组 / 标量函数参数 / IN 列表）
+  // 的裸双引号 token 不存在合法场景，零容忍；对象引用位置（FROM/JOIN/BY/KEY 等前置关键
+  // 字）放行。只扫提取出的 SQL 字面量（HTML/JSON 字符串不进提取器，无全文件误伤）。
+  // 注释纪律同 IS 守卫：勿在注释里写出可被本守卫命中的示例字面量。
+  const dqViolations = [];
+  for (const item of allSql) {
+    const hits = findDoubleQuotedValueLiterals(item.sql);
+    if (hits.length) dqViolations.push(`${item.file}:L${item.line}（${hits.join(' ')}）`);
+  }
+  if (dqViolations.length) {
+    console.error('\n==== 双引号字符串字面量守卫失败（2026-12-07）====');
+    console.error('PG/dm/金仓把双引号解析为标识符：值位置误写双引号 → 云端报「列不存在」。以下命中：');
+    for (const v of dqViolations) console.error(`  ✗ ${v}`);
+    console.error('修复范式：字符串值一律单引号（见 chat.js HITL 审批 INSERT / 分支历史查询，2026-12-07）。');
+    process.exit(1);
+  }
+  console.log('双引号字符串字面量守卫（2026-12-07）：0 违规');
 
   if (unregistered.length) {
     console.error(`\n==== 方言审计门禁失败：${unregistered.length} 项 warning 未登记替代方案 ====`);

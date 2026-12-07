@@ -349,7 +349,7 @@ router.post('/sessions/:id/resume', async (req, res) => {
   const send = (event, data) => { if (!clientClosed && !res.writableEnded) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); };
   try {
     // 续跑前情：历史 + partial 快照 + 续写指令（明确要求接续而非重答）
-    const history = dal.q('SELECT role, content FROM messages WHERE session_id=? AND branch=IFNULL((SELECT active_branch FROM sessions WHERE id=?),"main") ORDER BY id', [req.params.id, req.params.id])
+    const history = dal.q('SELECT role, content FROM messages WHERE session_id=? AND branch=IFNULL((SELECT active_branch FROM sessions WHERE id=?),\'main\') ORDER BY id', [req.params.id, req.params.id])
       .map(m => ({ role: m.role, content: m.content }));
     const resumePrompt = [
       `你之前的回复在生成中途意外中断，已生成内容如下（可能不完整，句子可能戛然而止）：`,
@@ -1207,7 +1207,7 @@ router.post('/stream', async (req, res) => {
     // P1-14 HITL 五态审批：pending → approved/rejected/expired；批准且执行完 → executed
     // 每次确认全程落 tool_approvals（含审批人与决策时间），审计可查
     const waitUserConfirm = (toolKey, name, argsJson) => new Promise(resolve => {
-      dal.runq('INSERT INTO tool_approvals (confirm_key, tool_name, args_json, requester, status, created_at) VALUES (?,?,?,?,"pending",?)', [toolKey, name, String(argsJson || '').slice(0, 500), req.user.username, now()]);
+      dal.runq('INSERT INTO tool_approvals (confirm_key, tool_name, args_json, requester, status, created_at) VALUES (?,?,?,?,\'pending\',?)', [toolKey, name, String(argsJson || '').slice(0, 500), req.user.username, now()]);
       const finalizeApproval = (status, approver, reason) => {
         dal.runq('UPDATE tool_approvals SET status=?, approver=?, decision_at=?, reason=? WHERE confirm_key=? AND status=\'pending\'', [status, approver || '', now(), String(reason || '').slice(0, 200), toolKey]);
       };
