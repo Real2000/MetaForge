@@ -42,8 +42,8 @@ BRIDGE="$DIR/bridge.js"
 PLIST="$HOME/Library/LaunchAgents/com.teleagent.bridge.plist"
 LOG="$HOME/Library/Logs/teleagent-bridge.log"
 
-# 平台地址（默认本机 3210；可通过 AP_PLATFORM_URL 环境变量覆盖）
-PLATFORM_URL="${AP_PLATFORM_URL:-http://localhost:3210}"
+# 平台地址（默认公网域名——2026-12-07 ICP 备案通过后正式上线；私有化部署可用 AP_PLATFORM_URL 覆盖）
+PLATFORM_URL="${AP_PLATFORM_URL:-https://metaforge.club}"
 
 notify() { osascript -e "display notification \"$1\" with title \"TeleAgent 智能体平台助手\"" 2>/dev/null || true; }
 
@@ -79,17 +79,16 @@ cat > "$PLIST" << PL
 </plist>
 PL
 
-# 2) 若平台地址非默认，写入桥配置（覆盖默认）
-if [[ "$PLATFORM_URL" != "http://localhost:3210" ]]; then
-  "$NODE" -e "
-    const fs=require('fs'),os=require('os'),path=require('path');
-    const f=path.join(os.homedir(),'Library','Application Support','TeleAgentBridge','config.json');
-    let c={};try{c=JSON.parse(fs.readFileSync(f))}catch{}
-    c.platform_url='$PLATFORM_URL';
-    fs.mkdirSync(path.dirname(f),{recursive:true});
-    fs.writeFileSync(f,JSON.stringify(c,null,2));
-  " 2>/dev/null || true
-fi
+# 2) 写入桥配置：无条件写入（不只非默认时）——launchd 环境变量只对 daemon 生效，
+#    --pair/--status 等手动调用读的是 config.json；不写会出现「daemon 连对了、配对弹窗连 localhost」的分裂
+"$NODE" -e "
+  const fs=require('fs'),os=require('os'),path=require('path');
+  const f=path.join(os.homedir(),'Library','Application Support','TeleAgentBridge','config.json');
+  let c={};try{c=JSON.parse(fs.readFileSync(f))}catch{}
+  c.platform_url='$PLATFORM_URL';
+  fs.mkdirSync(path.dirname(f),{recursive:true});
+  fs.writeFileSync(f,JSON.stringify(c,null,2));
+" 2>/dev/null || true
 
 launchctl unload "$PLIST" 2>/dev/null || true
 launchctl load "$PLIST" 2>/dev/null || true
@@ -151,7 +150,7 @@ cat > "$STAGE/Contents/Info.plist" << PLIST
   <key>CFBundleName</key><string>${APP_NAME}</string>
   <key>CFBundleDisplayName</key><string>TeleAgent 智能体平台助手</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.0.0</string>
+  <key>CFBundleShortVersionString</key><string>1.0.1</string>
   <key>LSUIElement</key><true/>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
   <key>NSAppleEventsUsageDescription</key><string>用于配对引导的系统对话框与通知</string>

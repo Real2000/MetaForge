@@ -21,7 +21,7 @@
  *   8. 服务端每 op 执行后落 op_logs（含用户/操作/参数摘要/耗时/结果状态），运营页可检索（A2 完成 2026-11-09）
  *
  * 自启动：launchd（~/Library/LaunchAgents/com.teleagent.bridge.plist，KeepAlive）
- * 平台地址：默认 http://localhost:3210，安装时/配置可改
+ * 平台地址：默认 https://metaforge.club（2026-12-07 域名上线后改公网；历史上为 http://localhost:3210），安装时/配置可改
  */
 'use strict';
 const fs = require('fs');
@@ -40,7 +40,7 @@ function loadConfig() {
   try { cfg = JSON.parse(fs.readFileSync(CONF_FILE, 'utf8')); } catch { }
   let dirty = false;
   if (!cfg.device_token) { cfg.device_token = crypto.randomBytes(16).toString('hex'); dirty = true; }
-  if (!cfg.platform_url) { cfg.platform_url = process.env.AP_PLATFORM_URL || 'http://localhost:3210'; dirty = true; }
+  if (!cfg.platform_url) { cfg.platform_url = process.env.AP_PLATFORM_URL || 'https://metaforge.club'; dirty = true; }
   if (!cfg.device_name) { cfg.device_name = `${os.hostname()} (${process.platform})`; dirty = true; }
   if (!cfg.poll_interval) { cfg.poll_interval = 2000; dirty = true; }
   if (dirty) { fs.mkdirSync(CONF_DIR, { recursive: true }); fs.writeFileSync(CONF_FILE, JSON.stringify(cfg, null, 2)); }
@@ -49,7 +49,7 @@ function loadConfig() {
 const CFG = loadConfig();
 
 // D2-3 桌面端升级通道：客户端版本号（随发布包递增；自动更新据此与平台发布清单比对）
-const BRIDGE_VERSION = '1.0.0';
+const BRIDGE_VERSION = '1.0.1'; // 1.0.1（2026-12-07）：默认平台地址改公网域名 metaforge.club（ICP 备案通过、域名正式上线）
 
 // ---------- 日志（追加写，轮转保护：>5MB 截断） ----------
 function log(...a) {

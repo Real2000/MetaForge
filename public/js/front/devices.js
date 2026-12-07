@@ -16,8 +16,10 @@ export async function render(box) {
       <h3 style="margin-bottom:6px">📦 ${t('安装客户端（Mac）')}</h3>
       <p style="color:var(--text-3);font-size:13px;line-height:1.8">${t('安装「TeleAgent 智能体平台助手」后，AI 可在您的授权下操作本机（白名单）：创建文件夹、打开应用、发送通知。操作前均需您在对话中逐次确认。')}<br>${t('支持 Windows 后续版本')}</p>
       <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap">
-        <a class="btn primary" href="/api/localbridge/installer" download>⬇️ ${t('下载安装包（Mac .dmg）')}</a>
-        <a class="btn" href="/api/localbridge/installer?fmt=zip" download>${t('备用 .zip')}</a>
+        <!-- BugFix（2026-12-07）：不用 <a download> 直链——安装包未就绪时接口 404，浏览器会把错误
+             JSON 存成 installer.json（用户拿到个小文件莫名其妙）；改 fetch 探测+blob 下载，失败给人话提示 -->
+        <button class="btn primary" id="dlDmgBtn">⬇️ ${t('下载安装包（Mac .dmg）')}</button>
+        <button class="btn" id="dlZipBtn">${t('备用 .zip')}</button>
         <button class="btn" id="installGuideBtn">📖 ${t('安装引导')}</button>
       </div>
     </div>
@@ -46,6 +48,40 @@ export async function render(box) {
     <h3 style="margin-bottom:10px">🚀 ${t('桌面场景模板')} <span class="sub">${t('基于本地桥能力的一键创建方案，无需任何配置即可使用')}</span></h3>
     <div id="desktopTemplates" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px">${t('加载场景模板…')}</div>
   </div>`;
+
+  // 安装包下载（fetch 探测 + blob 触发）——404/网络错误走人话提示，不再让浏览器吞下 installer.json
+  async function downloadInstaller(fmt) {
+    const FILENAME = fmt === 'zip' ? 'TeleAgent助手.zip' : 'TeleAgent助手.dmg';
+    let btn;
+    try {
+      btn = box.querySelector(fmt === 'zip' ? '#dlZipBtn' : '#dlDmgBtn');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ ' + t('准备中…'); }
+      const res = await fetch('/api/localbridge/installer?fmt=' + (fmt || 'dmg'));
+      if (!res.ok) {
+        // 接口按 REST 错误码返回 JSON（404=未构建等）——读出来给人话
+        let msg = t('下载失败（HTTP') + res.status + '）';
+        try { const j = await res.json(); if (j && j.msg) msg = j.msg; } catch { }
+        throw new Error(msg);
+      }
+      const blob = await res.blob();
+      if (blob.size < 1024 * 100) throw new Error(t('安装包异常（体积过小），请联系管理员')); // DMG 应数十 MB，防御性校验
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = FILENAME;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+      toast(t('开始下载') + '：' + FILENAME + `（${(blob.size / 1024 / 1024).toFixed(1)} MB）`);
+    } catch (e) {
+      toast(t('安装包暂不可用') + '：' + e.message, 'err');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = (fmt === 'zip' ? '' : '⬇️ ') + (fmt === 'zip' ? t('备用 .zip') : t('下载安装包（Mac .dmg）')); }
+    }
+  }
+  const dmgBtn = box.querySelector('#dlDmgBtn');
+  if (dmgBtn) dmgBtn.onclick = () => downloadInstaller('dmg');
+  const zipBtn = box.querySelector('#dlZipBtn');
+  if (zipBtn) zipBtn.onclick = () => downloadInstaller('zip');
 
   // 生成配对码
   box.querySelector('#genCodeBtn').onclick = async () => {
