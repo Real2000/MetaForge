@@ -994,8 +994,9 @@ const local_exec = {
     function: {
       name: 'local_exec',
       description: '操作用户已配对的本地电脑（需用户安装「TeleAgent 智能体平台助手」客户端并配对）。' +
-        '支持 19 种白名单操作（受设备三档权限上限约束：只读/标准/全权）。' +
+        '支持 20 种白名单操作（受设备三档权限上限约束：只读/标准/全权）。' +
         '文件类：mkdir（在用户主目录内创建/确认文件夹，target 为相对路径如 "Desktop/新项目"）、' +
+        'rename（重命名或移动文件/文件夹：target 现路径，dest 新路径；若仅改名则 target/dest 同目录，若跨目录则同时完成移动；不会覆盖已存在目标），' +
         'list_dir（列目录，返回名称与类型）、' +
         'file_read（读主目录内文件文本内容，path 为相对主目录路径）、' +
         'file_write（写文件至主目录内，写前自动备份并返回 backup_id/diff，超限自动截断）、' +
@@ -1014,12 +1015,13 @@ const local_exec = {
         parameters: {
           type: 'object',
           properties: {
-            op: { type: 'string', enum: ['mkdir', 'list_dir', 'open_app', 'notify',
+            op: { type: 'string', enum: ['mkdir', 'list_dir', 'rename', 'open_app', 'notify',
                 'screenshot', 'clipboard_read', 'clipboard_write', 'key_type', 'mouse_click',
                 'window_list', 'window_focus', 'file_read', 'file_write',
                 'file_backup', 'file_diff', 'file_patch', 'file_restore', 'terminal', 'run_python'
               ], description: '操作类型' },
-            target: { type: 'string', description: 'mkdir/list_dir 用：相对用户主目录的路径（禁止绝对路径与路径穿越）' },
+            target: { type: 'string', description: 'mkdir/list_dir/rename 用：相对用户主目录的路径（rename 为待改名的原路径）；禁止绝对路径与路径穿越' },
+            dest: { type: 'string', description: 'rename 用：改名/移动后的新相对路径（新名字或新位置）' },
             app: { type: 'string', description: 'open_app 用：应用名' },
             text: { type: 'string', description: 'notify/clipboard_write/key_type 用：通知、写入或输入内容（≤2000 字）' },
             window: { type: 'string', description: 'screenshot/window_focus 用：窗口名或 PID（空=全屏截图）' },
@@ -1063,6 +1065,10 @@ const local_exec = {
     // 参数白名单化清洗（防注入多余字段进桥）
     const params = {};
     if (op === 'mkdir' || op === 'list_dir') params.target = String(args.target || '').slice(0, 300);
+    if (op === 'rename') { // BugFix（2026-12-07）：改名/移动；target 必填（清洗）
+      params.target = String(args.target || '').slice(0, 500);
+      params.dest = String(args.dest || '').slice(0, 500);
+    }
     if (op === 'open_app') params.app = String(args.app || '').slice(0, 60);
     if (op === 'notify') params.text = String(args.text || '').slice(0, 200);
     // A1 op 扩展（2026-11-09）：参数白名单化清洗

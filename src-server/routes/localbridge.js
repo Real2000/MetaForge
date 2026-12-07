@@ -28,6 +28,10 @@ const OPS_WHITELIST = ['mkdir', 'list_dir', 'open_app', 'notify',
   'window_list', 'window_focus', 'file_read', 'file_write',
   // D1-1 端侧执行 V1（2026-11-20）：写前备份/diff/patch/回滚 + 终端会话 + Python 运行
   'file_backup', 'file_diff', 'file_patch', 'file_restore', 'terminal', 'run_python',
+  // BugFix（2026-12-07）：重命名/移动——原 19 op 无任何改名能力（mkdir 建新名/其他 op 均不可达），
+  // 用户对话改名需求被模型拿 file_patch 场外发挥报 EISDIR。归 standard（结构写：改路径不动内容，与 mkdir 同级）；
+  // 桥端 case 拒绝覆盖已存在 dest（POSIX rename 静默覆盖目标，须显式防呆）
+  'rename',
 ];
 
 // ---------------- D1-1 三档权限模型（设备级能力上限，唯一权威源） ----------------
@@ -36,7 +40,7 @@ const OPS_WHITELIST = ['mkdir', 'list_dir', 'open_app', 'notify',
 const TIER_ORDER = { readonly: 0, standard: 1, full: 2 };
 const TIER_OPS = {
   readonly: ['list_dir', 'file_read', 'file_diff', 'clipboard_read', 'window_list', 'screenshot'],
-  standard: ['mkdir', 'open_app', 'notify', 'window_focus', 'file_write', 'file_backup', 'file_patch', 'file_restore'],
+  standard: ['mkdir', 'rename', 'open_app', 'notify', 'window_focus', 'file_write', 'file_backup', 'file_patch', 'file_restore'],
   full: ['key_type', 'mouse_click', 'clipboard_write', 'terminal', 'run_python'],
 };
 const TIERS = ['readonly', 'standard', 'full'];

@@ -49,7 +49,7 @@ function loadConfig() {
 const CFG = loadConfig();
 
 // D2-3 桌面端升级通道：客户端版本号（随发布包递增；自动更新据此与平台发布清单比对）
-const BRIDGE_VERSION = '1.0.1'; // 1.0.1（2026-12-07）：默认平台地址改公网域名 metaforge.club（ICP 备案通过、域名正式上线）
+const BRIDGE_VERSION = '1.0.2'; // 1.0.2（2026-12-07）：新增 rename op（重命名/移动，standard 档；防呆：拒绝覆盖已存在目标）；1.0.1（2026-12-07）：默认平台地址改公网域名 metaforge.club（ICP 备案通过、域名正式上线）
 
 // ---------- 日志（追加写，轮转保护：>5MB 截断） ----------
 function log(...a) {
@@ -70,7 +70,7 @@ const BACKUP_DIR = path.join(CONF_DIR, 'backups'); // D1-1：写前备份存放�
 const TIER_ORDER = { readonly: 0, standard: 1, full: 2 };
 const TIER_OPS = {
   readonly: ['list_dir', 'file_read', 'file_diff', 'clipboard_read', 'window_list', 'screenshot'],
-  standard: ['mkdir', 'open_app', 'notify', 'window_focus', 'file_write', 'file_backup', 'file_patch', 'file_restore'],
+  standard: ['mkdir', 'rename', 'open_app', 'notify', 'window_focus', 'file_write', 'file_backup', 'file_patch', 'file_restore'],
   full: ['key_type', 'mouse_click', 'clipboard_write', 'terminal', 'run_python'],
 };
 function allowedOps(tier) {
@@ -151,6 +151,21 @@ async function runOp(op, params, opts = {}) {
       const existedBefore = fs.existsSync(dir);
       fs.mkdirSync(dir, { recursive: true });
       return { ok: true, data: { path: dir, existed: existedBefore, created: !existedBefore } };
+    }
+    // BugFix（2026-12-07）：重命名/移动文件或文件夹。防呆四条：①source 不存在即报错；
+    // ②destination 已存在直接拒绝（POSIX rename 静默覆盖目标，须显式防）；③两条路径
+    // resolve 相等时幂等返回（同一位置重复调用不误伤）；
+    // ④destination 是 source 子路径拒绝（自己移进自己内部，POSIX EINVAL 人话化）。
+    // safeJoin 双向卡主目录边界与 Library 保护区；成功返回 rename 前后全路径。
+    case 'rename': {
+      const src = safeJoin(HOME, P.target);
+      const dst = safeJoin(HOME, P.dest);
+      if (!fs.existsSync(src)) throw new Error(`待改名的路径不存在：${P.target}`);
+      if (fs.existsSync(dst)) throw new Error(`目标路径已存在，不会覆盖：${P.dest}（请先删除/改名该目标，或换一个新名字）`);
+      if (src === dst) return { ok: true, data: { from: src, to: dst, renamed: false, note: '新旧路径相同，未做任何修改' } };
+      if (dst.startsWith(src + path.sep)) throw new Error('新路径不能位于原路径内部（不能把自己移进自己里面）');
+      fs.renameSync(src, dst);
+      return { ok: true, data: { from: src, to: dst, renamed: true } };
     }
     case 'list_dir': {
       const dir = safeJoin(HOME, P.target || '.');
