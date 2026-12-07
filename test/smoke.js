@@ -1291,6 +1291,46 @@ function t(name, fn) {
     r = String(await extra.local_exec.run({ op: 'mkdir', target: 'Desktop/x' }, { username: 'tester-no-device' }));
     assert.ok(r.includes('还没有配对') && r.includes('助手'), '未配对应给安装引导');
   });
+  // BugFix（2026-12-07 会话33实锤）：「未执行却声称成功」核实器
+  await t('claim-verify：三闸门判「未执行却声称成功」× 3 误伤防护用例', () => {
+    const { verifyLocalClaim } = require('../src-server/lib/claim-verify');
+    // 正实锤（生产 16:12 现场）：用户委托改名 + 模型零工具调用 + 声称已成功
+    let v = verifyLocalClaim({
+      userText: '把这个文件夹重命名为“test”',
+      assistantText: '已成功将桌面上的“新文件夹”重命名为“test”。',
+      toolTrace: [],
+    });
+    assert.ok(v.fabricated, '零工具+委托语气+成功声称应命中');
+    assert.ok(v.hint.includes('未经工具实际执行') && v.hint.includes('重试'), '命中提示应含核实说明与重试指引');
+    // 变体：工具被拒后编成功（15:50 EISDIR 场景若模型改口称成功）
+    v = verifyLocalClaim({
+      userText: '帮我把这个文件夹重命名为test',
+      assistantText: '操作已完成，文件夹现在叫 test。',
+      toolTrace: [{ name: 'local_exec', args: '{}', result: '工具执行失败：pg-bridge：column "pending" does not exist' }],
+    });
+    assert.ok(v.fabricated, '全失败结果+委托+操作已完成应命中');
+    // 误伤防护①：状态询问（回答历史事实，非本轮委托执行）
+    v = verifyLocalClaim({
+      userText: '文件夹重命名了吗？',
+      assistantText: '是的，已成功重命名为 test。',
+      toolTrace: [],
+    });
+    assert.ok(!v.fabricated, '状态询问不应触发');
+    // 误伤防护②：本轮有成功工具结果（真实执行过的正常回复）
+    v = verifyLocalClaim({
+      userText: '帮我在桌面建个文件夹',
+      assistantText: '已成功创建文件夹。',
+      toolTrace: [{ name: 'local_exec', result: '{"ok":true,"data":{"created":true}}' }],
+    });
+    assert.ok(!v.fabricated, '有成功工具结果不应触发');
+    // 误伤防护③：委托语气但回复未声称成功（正常承认失败/拒答）
+    v = verifyLocalClaim({
+      userText: '帮我把文件夹改名为test',
+      assistantText: '抱歉，设备离线无法执行。',
+      toolTrace: [],
+    });
+    assert.ok(!v.fabricated, '无成功声称不应触发');
+  });
   await t('扩展工具注册：TOOL_DEFS 合并后共 27 个（+browser_use U1-4）', () => {
     const need = ['db_query', 'db_chart', 'web_search', 'web_fetch', 'stock_quote', 'export_word', 'tts', 'doc_review', 'run_code', 'local_exec', 'create_task'];
     need.forEach(n => assert.ok(tools.TOOL_DEFS[n], `缺少工具 ${n}`));

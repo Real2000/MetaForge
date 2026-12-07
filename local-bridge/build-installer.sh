@@ -12,6 +12,10 @@ cd "$(dirname "$0")/.."
 
 APP_NAME="TeleAgent助手"
 BUNDLE_ID="com.teleagent.bridge"
+# 版本单一事实源：从 bridge.js 的 BRIDGE_VERSION 提取（2026-12-07：硬编码曾致 DMG 版本
+# 与桥代码脱节——桥 1.0.3 出厂包仍标 1.0.2）。改版本只改 bridge.js 一处。
+APP_VERSION="$(grep -m1 -o "BRIDGE_VERSION = '[0-9][0-9.]*'" local-bridge/bridge.js | cut -d"'" -f2)"
+[ -n "$APP_VERSION" ] || { echo "!! 提取 BRIDGE_VERSION 失败（bridge.js 缺常量）"; exit 1; }
 OUT_DIR="public/downloads"
 WORK="$(mktemp -d)"
 STAGE="$WORK/${APP_NAME}.app"
@@ -177,7 +181,8 @@ cat > "$STAGE/Contents/Info.plist" << PLIST
   <key>CFBundleName</key><string>${APP_NAME}</string>
   <key>CFBundleDisplayName</key><string>TeleAgent 智能体平台助手</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.0.2</string>
+  <key>CFBundleShortVersionString</key><string>${APP_VERSION}</string>
+  <key>CFBundleVersion</key><string>$(echo "$APP_VERSION" | tr -d '.')</string>
   <key>LSUIElement</key><true/>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
   <key>NSAppleEventsUsageDescription</key><string>用于配对引导的系统对话框与通知</string>

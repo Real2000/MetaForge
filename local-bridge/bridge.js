@@ -49,7 +49,7 @@ function loadConfig() {
 const CFG = loadConfig();
 
 // D2-3 桌面端升级通道：客户端版本号（随发布包递增；自动更新据此与平台发布清单比对）
-const BRIDGE_VERSION = '1.0.2'; // 1.0.2（2026-12-07）：新增 rename op（重命名/移动，standard 档；防呆：拒绝覆盖已存在目标）；1.0.1（2026-12-07）：默认平台地址改公网域名 metaforge.club（ICP 备案通过、域名正式上线）
+const BRIDGE_VERSION = '1.0.3'; // 1.0.3（2026-12-07）：macOS TCC 权限拒绝人话化（EPERM/EACCES → 可操作指引，随任务结果回推）；1.0.2（2026-12-07）：新增 rename op（重命名/移动，standard 档；防呆：拒绝覆盖已存在目标）；1.0.1（2026-12-07）：默认平台地址改公网域名 metaforge.club（ICP 备案通过、域名正式上线）
 
 // ---------- 日志（追加写，轮转保护：>5MB 截断） ----------
 function log(...a) {
@@ -438,6 +438,20 @@ async function pairWithCode(code) {
 }
 
 // ---------- 主循环：拉任务 + 执行 + 回推 ----------
+// BugFix（2026-12-07）：macOS TCC 权限拒绝的人话化——桥进程对 ~/Desktop 等系统文件夹的
+// 访问授权丢失时（app 重建后 TCC 授权随代码身份失效，实测 rename/scandir 报裸 EPERM），
+// 模型只能复读英文栈，用户无从下手。命中 EPERM/EACCES 且路径指向系统受控文件夹 → 替换为
+// 人话 + 修复步骤；其余错误保持原文（不误伤文件占用等其他原因——原错误信息附后可审计）。
+const TCC_HUMANIZE = (e) => {
+  if (e && (e.code === 'EPERM' || e.code === 'EACCES')) {
+    const p = String(e.path || e.dest || '');
+    const where = /Desktop/.test(p) ? '桌面文件夹' : /Documents/.test(p) ? '文稿文件夹' : /Downloads/.test(p) ? '下载文件夹' : '';
+    if (where) {
+      return `macOS 未授予访问${where}的权限（${e.code}）——不是文件被占用，是系统隐私控制（TCC）拦截。开启方法：打开 设置 → 隐私与安全性 → 文件与文件夹，找到「TeleAgent助手」并打开「${where}」开关（若列表里没有它：改到 完全磁盘访问权限 → 「＋」添加 TeleAgent助手）。开启后告诉我重试即可，无需重启。原始错误：${e.message}`;
+    }
+  }
+  return String(e.message || e);
+};
 let busy = false;
 async function loop() {
   if (busy) return;
@@ -449,7 +463,7 @@ async function loop() {
       log(`▶ 任务 #${task.id} ${task.op} ${JSON.stringify(task.params).slice(0, 120)}`);
       let result;
       try { result = { ok: true, ...(await runOp(task.op, task.params, { tier: task.tier })) }; }
-      catch (e) { result = { ok: false, error: String(e.message || e) }; }
+      catch (e) { result = { ok: false, error: TCC_HUMANIZE(e) }; }
       log(`✔ 任务 #${task.id} 完成 ok=${result.ok}`);
       for (let i = 0; i < 2; i++) { // 回推结果（失败重试一次）
         try {
