@@ -730,3 +730,10 @@ html.embed .content { padding: 0 !important; }
   .chat-tools .left::after { display: none; }
   .chat-tools .send-btn { position: static; transform: none; flex: none; width: 52px; height: 40px; padding: 0; border-radius: 12px; justify-content: center; }
 }
+
+/* 备案号（2026-12-07 ICP 备案通过）：侧栏脚与登录页底部展示，链接工信部备案系统 */
+.icp-link{display:block;padding:6px 10px 2px;font-size:10.5px;line-height:1.5;color:var(--text-3,#9ca3af);text-decoration:none;word-break:break-all}
+.icp-link:hover{color:var(--text-2,#4b5563);text-decoration:underline}
+.icp-login{position:fixed;left:0;right:0;bottom:14px;text-align:center;font-size:11px;z-index:5}
+.icp-login a{color:rgba(255,255,255,.42);text-decoration:none}
+.icp-login a:hover{color:rgba(255,255,255,.72);text-decoration:underline}

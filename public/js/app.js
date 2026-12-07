@@ -122,6 +122,7 @@ function layoutShell(kind, currentPath, title, contentHTML) {
           <a class="nav-item" id="feedbackChat" href="javascript:;"><i class="ic">💬</i>${t('意见反馈')}</a>
           <a class="nav-item" id="pwdChat" href="javascript:;"><i class="ic">🔑</i>${t('修改密码')}</a>
           ${isAdmin ? `<a class="nav-item" href="#/admin/dashboard"><i class="ic">⚙️</i>${t('进入后台')}</a>` : ''}
+          <a class="icp-link" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">蜀ICP备2026078072号-1</a>
         </div>
       </aside>
       <button class="mobile-menu-btn" id="chatSessBtn" title="${t('历史会话')}" aria-label="${t('打开历史会话列表')}" style="position:fixed;top:58px;left:12px;z-index:45">☰</button>
@@ -141,6 +142,7 @@ function layoutShell(kind, currentPath, title, contentHTML) {
       <div class="foot">
         <a class="nav-item" id="bellSide" href="javascript:;"><i class="ic">🔔</i>${t('通知')}<span id="bellSideDot" style="display:none;color:#ef4444"> ●</span></a>
         ${kind === 'admin' ? `<a class="nav-item" href="#/home"><i class="ic">↩️</i>${t('返回前台')}</a>` : `<a class="nav-item" id="feedbackSide" href="javascript:;"><i class="ic">💬</i>${t('意见反馈')}</a>${isAdmin ? `<a class="nav-item" href="#/admin/dashboard"><i class="ic">⚙️</i>${t('进入后台')}</a>` : ''}`}
+        <a class="icp-link" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">蜀ICP备2026078072号-1</a>
       </div>
     </aside>
     <div class="main">
