@@ -5692,6 +5692,25 @@ function t(name, fn) {
         if (savedH === undefined) delete process.env.AGENT_ENABLE_HSTS; else process.env.AGENT_ENABLE_HSTS = savedH;
       }
     });
+    await t('Cookie 会话化（2026-12-07）：默认无 Max-Age session cookie，AGENT_COOKIE_PERSIST=1 恢复持久', () => {
+      const { setAuthCookie, TOKEN_TTL_MS } = require('../src-server/lib/auth');
+      const savedN = process.env.NODE_ENV, savedP = process.env.AGENT_COOKIE_PERSIST;
+      const cap = () => { const o = {}; return { setHeader(k, v) { o[k] = v; }, get() { return o['Set-Cookie']; } }; };
+      try {
+        delete process.env.NODE_ENV; delete process.env.AGENT_COOKIE_PERSIST;
+        // 默认：会话 Cookie——不带 Max-Age（浏览器退出即失效，每次访问需重新登录）
+        let r = cap(); setAuthCookie(r, 'tok');
+        assert.ok(!/Max-Age/.test(r.get()), '默认应为会话 Cookie（无 Max-Age）');
+        assert.ok(r.get().includes('HttpOnly') && r.get().includes('SameSite=Lax'), 'HttpOnly/SameSite 安全属性保留');
+        // 开关：恢复 7 天持久 Cookie
+        process.env.AGENT_COOKIE_PERSIST = '1';
+        r = cap(); setAuthCookie(r, 'tok');
+        assert.ok(new RegExp(`Max-Age=${Math.floor(TOKEN_TTL_MS / 1000)}`).test(r.get()), 'PERSIST=1 应恢复 Max-Age 持久 Cookie');
+      } finally {
+        if (savedN === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = savedN;
+        if (savedP === undefined) delete process.env.AGENT_COOKIE_PERSIST; else process.env.AGENT_COOKIE_PERSIST = savedP;
+      }
+    });
     await t('SEC-08：token 黑名单过期清理（保留未过期条目）', () => {
       const { cleanBlacklist } = require('../src-server/lib/auth');
       const expiredAt = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString(); // 30 天前（远超 TTL+1h）

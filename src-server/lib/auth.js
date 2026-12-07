@@ -77,13 +77,18 @@ function readToken(req) {
   return '';
 }
 
-/** 登录/换码成功后写 HttpOnly Cookie（与 token TTL 同寿；SameSite=Lax 兼容 SSE/顶层导航且防跨站 POST）
+/** 登录/换码成功后写 HttpOnly Cookie（SameSite=Lax 兼容 SSE/顶层导航且防跨站 POST）
  *  SEC-07（2026-11-22）：生产环境强制 Secure 属性——仅经 HTTPS 回传，防明文信道窃取。
- *  触发条件：NODE_ENV=production 或 AGENT_ENABLE_HSTS=1 或 AGENT_COOKIE_SECURE=1（本地 HTTP 开发默认不加，避免登录不可用）。 */
+ *  触发条件：NODE_ENV=production 或 AGENT_ENABLE_HSTS=1 或 AGENT_COOKIE_SECURE=1（本地 HTTP 开发默认不加，避免登录不可用）。
+ *  会话 Cookie（2026-12-07，用户需求：每次访问需重新登录）：默认不设 Max-Age → 浏览器退出即
+ *  失效，重开访问需重新登录（此前 Max-Age=7 天持久 Cookie 实现「一次登录长期免登」被要求取消）。
+ *  服务端 JWT TTL 照旧（Cookie 消失即凭据无从携带，TTL 仅为 API Bearer 通道上限）。
+ *  可回滚开关：AGENT_COOKIE_PERSIST=1 恢复持久 Cookie（部署环境切换，不改码）。 */
 function setAuthCookie(res, token) {
-  const maxAge = Math.floor(TOKEN_TTL_MS / 1000);
   const secure = (process.env.NODE_ENV === 'production' || process.env.AGENT_ENABLE_HSTS === '1' || process.env.AGENT_COOKIE_SECURE === '1') ? '; Secure' : '';
-  res.setHeader('Set-Cookie', `${AUTH_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`);
+  const persist = process.env.AGENT_COOKIE_PERSIST === '1';
+  const maxAgePart = persist ? `; Max-Age=${Math.floor(TOKEN_TTL_MS / 1000)}` : '';
+  res.setHeader('Set-Cookie', `${AUTH_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax${maxAgePart}${secure}`);
 }
 
 /** 登出时清除认证 Cookie（Max-Age=0 即删；SEC-07：生产同步带 Secure，确保能覆盖已 Secure 的旧 Cookie） */
