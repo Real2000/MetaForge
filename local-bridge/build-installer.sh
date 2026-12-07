@@ -52,6 +52,33 @@ if [[ "${AP_FROM_LAUNCHD:-}" == "1" ]]; then
   exec "$NODE" "$BRIDGE"
 fi
 
+# ---------- App Translocation 防呆（2026-12-07 v1.0.2）：从 DMG 直接双击运行时，macOS
+# Gatekeeper 会把 app 挂到随机只读临时路径（/private/var/folders/.../AppTranslocation/...），
+# launchd 若指向该路径 → DMG 弹出/重启后守护失效（开机自启坏掉）。实测用户第一次安装
+# 大概率直接双击 DMG 里的 app。检测到即把 .app 完整复制到 /Applications 完成正规安装，
+# 引导用户从「应用程序」重新打开（此时代码路径固定，launchd 指向稳定位置）。 ----------
+case "$DIR" in
+  */AppTranslocation/*)
+    APP_ROOT="$(cd "$DIR/../.." && pwd)"
+    DEST="/Applications/$(basename "$APP_ROOT")"
+    rm -rf "$DEST" 2>/dev/null || true
+    if cp -R "$APP_ROOT" "$DEST" 2>/dev/null; then
+      # 去隔离属性：复制品保留 quarantine 会导致每次移动位置都要「右键→打开」重复授权
+      xattr -dr com.apple.quarantine "$DEST" 2>/dev/null || true
+      osascript -e "display dialog \"检测到你是从安装镜像里直接运行的 📦
+
+已自动复制到「应用程序」文件夹完成安装。
+请从「启动台 / 应用程序」重新打开一次 TeleAgent助手。
+
+（首次打开若仍提示\"无法验证开发者\"：右键 App → 打开，仅需一次）
+
+当前镜像窗口里的程序可以退出了。\" buttons {\"好，去应用程序\"} default button 1 with icon note" 2>/dev/null || true
+      open -R "$DEST" 2>/dev/null || open /Applications 2>/dev/null || true
+      exit 0
+    fi
+    ;;
+esac
+
 # ---------- 手动打开（Finder 双击）→ 引导流程 ----------
 # 1) 安装/刷新 launchd（开机自启 + 崩溃自动拉起）
 mkdir -p "$HOME/Library/LaunchAgents"
@@ -150,7 +177,7 @@ cat > "$STAGE/Contents/Info.plist" << PLIST
   <key>CFBundleName</key><string>${APP_NAME}</string>
   <key>CFBundleDisplayName</key><string>TeleAgent 智能体平台助手</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.0.1</string>
+  <key>CFBundleShortVersionString</key><string>1.0.2</string>
   <key>LSUIElement</key><true/>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
   <key>NSAppleEventsUsageDescription</key><string>用于配对引导的系统对话框与通知</string>
