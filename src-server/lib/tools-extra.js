@@ -5,6 +5,7 @@
  * ③ web_search 联网搜索（Tavily 可选 → Bing 中国 → DuckDuckGo → 百度 四级兜底）
  * ③ web_fetch 网页正文抓取（jina reader 优先 → 直抓降级）
  * ⑥ export_word Markdown 转 Word（docx 包，[WORD:url|文件名] 下载卡片）
+ * ⑥b export_excel 结构化数据转 Excel（exceljs 包，[EXCEL:url|文件名] 下载卡片）
  * ② tts       语音合成（msedge-tts 微软接口，[AUDIO:url] 播放卡片）
  * ④ doc_review 知识库文档评审（合同/标书/通用三模板，报告 + Word 导出）
  * 由 tools.js 在加载时 Object.assign 合并进 TOOL_DEFS。
@@ -758,6 +759,128 @@ const export_word = {
   },
 };
 
+/* =============== ⑥b export_excel：结构化数据 → Excel（2026-12-08 会话37实锤补位） ===============
+ * 事故现场：用户「给我生成一份excel」→ 平台无 Excel 工具，模型只能绕 run_code 沙箱 require('xlsx')
+ * 三连败（沙箱无 require）后确认卡超时中断，用户两手空空。照 export_word 同构补 export_excel：
+ * exceljs 生成真 .xlsx（多工作表/表头样式/冻结首行/列宽自适应），[EXCEL:url|名] 下载卡 + save_to 单步落地。
+ * 输入三形态归一化（实测模型会任选其一，全部兼容）：sheets=[{name,rows}] / rows（单表）/ markdown 表格文本。 */
+const ExcelJS = require('exceljs');
+/** 单元格归一化：null→''；数字/布尔原样（Excel 中保持可运算）；对象 JSON 化防 [object Object] */
+function xlCell(v) {
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'number' || typeof v === 'boolean') return v;
+  if (typeof v === 'string') return v;
+  try { return JSON.stringify(v); } catch { return String(v); }
+}
+/** rows 校验+鈐制：二维数组（非数组行丢弃），≤5000 行、每行 ≤200 列——防超大输入撑爆内存/文件 */
+function xlRows(v) {
+  if (!Array.isArray(v) || !v.length) return null;
+  const rows = v.filter(r => Array.isArray(r)).slice(0, 5000).map(r => r.slice(0, 200).map(xlCell));
+  return rows.length ? rows : null;
+}
+/** 工作表名净化：Excel 限制 31 字符且禁 \\/:*?[] 字符 */
+function xlSheetName(name, fallback) {
+  const s = String(name || '').replace(/[\\/:*?\[\]]+/g, '-').trim().slice(0, 31);
+  return s || fallback;
+}
+/** Markdown 表格文本 → 二维数组们（跳过 |---| 分隔行）；与 export_word 的 markdown 接受面对齐 */
+function mdTablesToRows(md) {
+  const tables = [];
+  let buf = [];
+  const flush = () => { if (buf.length) { tables.push(buf); buf = []; } };
+  for (const line of String(md || '').split(/\r?\n/)) {
+    if (!/^\s*\|.*\|\s*$/.test(line)) { flush(); continue; }
+    const cells = line.replace(/^\s*\|/, '').replace(/\|\s*$/, '').split('|');
+    if (cells.length && cells.every(c => !c.trim() || /^:?-{2,}:?$/.test(c.trim()))) continue; // 分隔行跳过
+    buf.push(cells);
+  }
+  flush();
+  return tables;
+}
+async function sheetsToExcelFile(sheets, title) {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'MetaForge';
+  sheets.forEach((s, i) => {
+    const ws = wb.addWorksheet(xlSheetName(s.name, `Sheet${i + 1}`));
+    ws.addRows(s.rows);
+    const head = ws.getRow(1); // 表头行：加粗+浅蓝底（与 export_word 表头 DEEBF7 同观感）+冻结首行
+    head.font = { bold: true };
+    head.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDEEBF7' } };
+    ws.views = [{ state: 'frozen', ySplit: 1 }];
+    const widths = []; // 列宽自适应：扫描前 200 行，中文按 2 宽计，8~50 鈐制
+    s.rows.slice(0, 200).forEach(r => r.forEach((c, ci) => {
+      const w = String(c == null ? '' : c).split('').reduce((a, ch) => a + (ch.charCodeAt(0) > 255 ? 2 : 1), 0);
+      widths[ci] = Math.max(widths[ci] || 0, w);
+    }));
+    widths.forEach((w, ci) => { ws.getColumn(ci + 1).width = Math.min(50, Math.max(8, w + 2)); });
+  });
+  const buf = await wb.xlsx.writeBuffer();
+  storage.ensureDir('exports');
+  const safe = String(title || '表格').replace(/[\\/:*?"<>|\s]+/g, '-').slice(0, 40) || '表格';
+  return storage.write('exports', `${safe}-${Date.now()}.xlsx`, Buffer.from(buf));
+}
+const export_excel = {
+  schema: {
+    type: 'function',
+    function: {
+      name: 'export_excel',
+      description: '把表格数据导出为 Excel 文件（.xlsx，支持多工作表、表头样式、数字保真），生成下载链接。用户要「生成 excel/表格文件/数据表」时必须用本工具（title + sheets 或 rows 参数）；禁止用 run_code 沙箱拼 CSV/Excel（沙箱无 require，必败）。',
+      parameters: {
+        type: 'object',
+        properties: {
+          title: { type: 'string', description: 'Excel 标题（同时作为文件名）' },
+          sheets: { type: 'array', description: '多工作表：[{"name":"工作表名","rows":[["表头1","表头2"],["值1",25]]}]，rows 第一行为表头' },
+          rows: { type: 'array', description: '单工作表数据（与 sheets 二选一）：[["姓名","年龄"],["张三",25]]，第一行为表头' },
+          markdown: { type: 'string', description: '可选：Markdown 表格文本（| 列A | 列B | 形态）作为数据来源——无 sheets/rows 时使用' },
+          save_to: { type: 'string', description: '可选：直接保存到用户本地电脑的目录（相对其主目录的路径，如 "Desktop" 保存到桌面）。用户说「保存到桌面」「在桌面生成」时传此参数；不传则仅生成云端下载卡片。带此参数会写文件到用户电脑，需用户在确认卡上批准。' },
+        },
+        required: ['title'],
+      },
+    },
+  },
+  run: async (args, ctx) => {
+    const title = String(args.title || '表格').replace(/[\\/:*?"<>|\[\]]+/g, '-').trim().slice(0, 40) || '表格';
+    // ① 输入归一化 → sheets：sheets > rows > markdown 三形态（实测模型会任选其一，全兼容防返工）
+    let sheets = [];
+    if (Array.isArray(args.sheets) && args.sheets.length) {
+      for (const s of args.sheets) {
+        if (!s || typeof s !== 'object') continue;
+        const rows = xlRows(s.rows ?? s.data);
+        if (rows) sheets.push({ name: xlSheetName(s.name, `${title}-${sheets.length + 1}`), rows });
+      }
+    }
+    if (!sheets.length) {
+      const rows = xlRows(args.rows ?? args.data);
+      if (rows) sheets.push({ name: xlSheetName(args.sheet_name, title), rows });
+    }
+    if (!sheets.length) {
+      const mds = mdTablesToRows(String(args.markdown ?? args.content ?? '')).map(t => t.map(cells => cells.map(c => c.trim())));
+      if (mds.length) sheets = mds.map((rows, i) => ({ name: xlSheetName(i ? `${title}-${i + 1}` : title, title), rows }));
+    }
+    if (!sheets.length) return '缺少表格数据：请传 sheets（如 [{name:"Sheet1", rows:[["姓名","年龄"],["张三",25]]}]）或 rows（单表二维数组，第一行为表头），也可传 markdown（Markdown 表格文本）。';
+    try {
+      const url = await sheetsToExcelFile(sheets, title);
+      // ② save_to 单步原子落地（与 export_word 同构，2026-12-08）：云端生成后套调 local_exec(download)
+      // 写到用户电脑——多步模型编排不可靠（只走第一步就收工），落地必须收敛进工具内部。
+      // 携带 save_to 时 toolRiskOf 判 high → 对话链路弹确认卡（用户可在卡片上看到 save_to 参数）。
+      const saveTo = String(args.save_to || '').trim().replace(/^\/+|\/+$/g, '');
+      if (saveTo) {
+        if (!/^[\w\u4e00-\u9fa5 ./-]{1,120}$/.test(saveTo)) return `Excel 表格「${title}.xlsx」已生成（云端）：\n\n[EXCEL:${url}|${title}.xlsx]\n\n但 save_to 参数不合法（仅允许目录名，如 Desktop），已跳过本地保存，请让用户点击下载卡片获取文件。`;
+        const fileName = `${String(title).replace(/[\\/:*?"<>|[\]]+/g, '-')}.xlsx`;
+        const saved = await local_exec.run({ op: 'download', url, target: `${saveTo}/${fileName}` }, { username: ctx?.username });
+        const s = String(saved);
+        if (s.includes('✅') || s.includes('"ok":true')) {
+          return `Excel 表格「${title}.xlsx」已生成并保存到用户本地：${s}`;
+        }
+        return `Excel 表格「${title}.xlsx」已生成（云端）：\n\n[EXCEL:${url}|${title}.xlsx]\n\n但保存到用户本地失败——${s.slice(0, 200)}\n请把失败原因如实告诉用户，并引导用户点击下载卡片手动保存。`;
+      }
+      return `Excel 表格「${title}.xlsx」已生成（保存在云端服务器）：\n\n[EXCEL:${url}|${title}.xlsx]\n\n请在回答中原样保留以上标记（前端渲染为下载卡片），不要重复粘贴全文，也不要把它改写成 markdown 链接。\n说明：文件在云端，不在用户的电脑上。若用户希望文件直接出现在他的电脑（如「保存到桌面」「在桌面生成」），请重新调用本工具并传 save_to 参数（如 save_to: "Desktop"）把文件落到本地；仅保存云端时引导用户点击下载卡片。`;
+    } catch (e) {
+      return 'Excel 导出失败：' + e.message;
+    }
+  },
+};
+
 /* =============== ② tts：语音合成（P4 2026-10-22：优先自有昇腾算力 Qwen3-TTS，微软 msedge-tts 回退） =============== */
 const VOICE_RE = /^[a-z]{2,3}-[A-Z]{2,}-\w+$/;
 const tts = {
@@ -1407,4 +1530,4 @@ const create_task = {
   },
 };
 
-module.exports = { db_query, db_chart, web_search, web_fetch, stock_quote, export_word, tts, doc_review, run_code, local_exec, create_task, sanitizeSelectSql, fileIdOf, assertPublicHttpUrl, fetchWithRedirectGuard, ipIsPrivate };
+module.exports = { db_query, db_chart, web_search, web_fetch, stock_quote, export_word, export_excel, tts, doc_review, run_code, local_exec, create_task, sanitizeSelectSql, fileIdOf, assertPublicHttpUrl, fetchWithRedirectGuard, ipIsPrivate };

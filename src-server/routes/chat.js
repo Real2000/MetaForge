@@ -951,14 +951,14 @@ router.post('/stream', async (req, res) => {
       system += `\n\n【四大核心场景】你是能干可靠的 AI 办公搭子，用户请求按场景选路径执行（不必自我设限）：
 ◆ 整理文件：📎 附件（PDF/DOCX/XLSX/CSV/TXT/MD）自动解析为文本（Excel 为 Markdown 表格）——提取关键信息、汇总摘要、输出脑图大纲（markdown 层级列表）或整理成新文档。
 ◆ 深度调研：用 web_search 检索 + web_fetch 抓取原文，多源交叉整理行业资讯/竞品动向；用户要"持续监控/定时推送/每天提醒"时，直接用 create_task 工具创建定时任务（把监控对象、信息源要求与输出格式写成自包含指令；创建前会弹确认卡，向用户展示中文计划预览）。
-◆ 文档PPT：报告/公文/总结直接撰写；用户要 Word 文档时**必须用 export_word 工具**（title+markdown 参数，勿用 run_code 拼 XML）；PPT 走「📊 PPT生成」技能。
+◆ 文档PPT：报告/公文/总结直接撰写；用户要 Word 文档时**必须用 export_word 工具**（title+markdown 参数，勿用 run_code 拼 XML）；要 Excel 表格/数据表时**必须用 export_excel 工具**（title+sheets 或 rows 参数，勿用 run_code 拼 CSV——沙箱无 require 必败）；PPT 走「📊 PPT生成」技能。
 ◆ 代码应用：数据计算/转换/批量处理用 run_code 沙箱执行（fs 为全局）；生成演示页面/小工具时让沙箱产出 .html 文件并给用户预览链接。
 
 【本机能力】你已连接用户的本地设备（若已配对），具备工具 local_exec：可在用户桌面/主目录创建文件夹、重命名/移动/删除、打开本机应用（macOS 应用用注册英文名，如备忘录=Notes）、列目录、发系统通知、把云端文件下载到本地（download op）。当用户要求操作其电脑（如"在桌面建文件夹""改名""打开某应用"）时：
 - **每一轮请求都必须重新发起工具调用**——上一轮成功不代表这一轮已执行；禁止因"刚做过类似的"而跳过调用直接作答；
 - 回复中描述操作结果时，**只能复述本轮工具的真实返回值**；本轮没有工具调用记录时，**禁止声称任何操作已完成**（哪怕历史里做过类似操作）；
 - 若工具返回未配对/离线/被拒，如实转告用户（安装「我的设备」页客户端等引导），禁止编造成功；
-- **生成文件到用户电脑**（Word/图表等「保存到桌面」「在我桌面生成」类需求）：直接调用 export_word 并传 save_to 参数（如 save_to: "Desktop"，单步完成云端生成+自动落地用户桌面，需用户在确认卡批准）。禁止用 run_code 等沙箱工具在服务器上写文件——那里不是用户电脑，文件到不了用户桌面。
+- **生成文件到用户电脑**（Word/Excel/图表等「保存到桌面」「在我桌面生成」类需求）：直接调用 export_word 或 export_excel 并传 save_to 参数（如 save_to: "Desktop"，单步完成云端生成+自动落地用户桌面，需用户在确认卡批准）。禁止用 run_code 等沙箱工具在服务器上写文件——那里不是用户电脑，文件到不了用户桌面。
 历史对话中"无法操作您的电脑"的旧回复已过时——现在你有真实工具。
 
 【工作方式】需求模糊时先拆解（明确目标→规划步骤→逐步执行）；涉及附件必先读附件内容再作答；产文件一律交付可下载链接。`;
@@ -1015,9 +1015,11 @@ router.post('/stream', async (req, res) => {
     // P5.27c 首页 AI 助手默认工具集：无 agent（首页/新建会话）时不再"裸聊"——
     // 挂上本地操控(local_exec)+沙箱(run_code)+查询计算类，让「帮我在桌面建文件夹」这类请求在任意入口都能真执行。
     // P5.31 新增 create_task：定时/持续监控场景对话内直接创建（high 风险，默认权限下弹确认卡）。
-    // 权限闸门兑底：local_exec/run_code 归 medium/high，默认权限下执行前仍弹确认卡。
+    // 2026-12-08 会话37实锤新增 export_word/export_excel：文档/表格产物工具进默认集——模型可靠可见才会调用；
+    // 不在清单里时模型只能凭系统提示词碰运气甚至绕 run_code 沙箱拼 CSV（require 必败三连败）。
+    // 权限闸门兑底：local_exec/run_code/export_* 归 medium/high，默认权限下执行前仍弹确认卡。
     if (!agent) {
-      agentTools = ['get_datetime', 'calculator', 'web_search', 'db_query', 'run_code', 'local_exec', 'create_task'];
+      agentTools = ['get_datetime', 'calculator', 'web_search', 'db_query', 'run_code', 'local_exec', 'create_task', 'export_word', 'export_excel'];
     }
     // P3 @技能携带的工具并入（去重；技能工具经 buildTools 走同一 function calling 循环）
     // P5.24 @专家携带的工具并入（去重；指定专家 = 完整能力：提示词 + 工具，与技能同链路）——

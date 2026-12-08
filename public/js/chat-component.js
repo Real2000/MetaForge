@@ -641,6 +641,15 @@ export function mountChat(el, opts) {
         <button class="btn sm" data-doc-preview="${esc(url)}" data-doc-name="${esc(fname)}">${t('预览')}</button>
         <a class="btn primary" href="${esc(url)}" download="${esc(fname)}" style="text-decoration:none">${t('⬇ 下载')}</a>
       </div>` : '');
+    // 2026-12-08 export_excel 产物卡：[EXCEL:url|名]（复用 word-card 样式；xlsx 预览由 viewer.js SheetJS 渲染）
+    html = html.replace(/\[EXCEL:([^\|\]]+)\|([^\|\]]+)\]/g, (all, url, fname) =>
+      /^https?:\/\//i.test(url) || url.startsWith('/')
+        ? `<div class="word-card">
+        <div class="word-icon">📈</div>
+        <div class="word-info"><b>${esc(fname)}</b><span>XLSX · ${t('Excel 表格')} · ${t('可下载编辑')}</span></div>
+        <button class="btn sm" data-doc-preview="${esc(url)}" data-doc-name="${esc(fname)}">${t('预览')}</button>
+        <a class="btn primary" href="${esc(url)}" download="${esc(fname)}" style="text-decoration:none">${t('⬇ 下载')}</a>
+      </div>` : '');
     html = html.replace(/\[AUDIO:([^\|\]]+)\]/g, (all, url) =>
       /^https?:\/\//i.test(url) || url.startsWith('/')
         ? `<div class="audio-card">

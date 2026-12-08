@@ -269,7 +269,7 @@ function t(name, fn) {
       assert.strictEqual(toolRiskOf(n), 'low', `${n} 应为 low`);
     }
     // medium：产出外部可见产物/较大消耗（需确认）
-    for (const n of ['image_gen', 'export_word', 'tts', 'run_code']) {
+    for (const n of ['image_gen', 'export_word', 'export_excel', 'tts', 'run_code']) {
       assert.strictEqual(toolRiskOf(n), 'medium', `${n} 应为 medium`);
     }
     // high：MCP 任意工具与子智能体调用（能力不可枚举）
@@ -1359,6 +1359,9 @@ function t(name, fn) {
     const tools2 = require('../src-server/lib/tools');
     assert.strictEqual(tools2.toolRiskOf('export_word', { argsJson: '{"title":"a","markdown":"b","save_to":"Desktop"}' }), 'high', 'export_word+save_to 应升 high（含本地写入）');
     assert.notStrictEqual(tools2.toolRiskOf('export_word', { argsJson: '{"title":"a","markdown":"b"}' }), 'high', 'export_word 不带 save_to 维持原风险级');
+    // 2026-12-08 会话37同构：export_excel + save_to 同样升 high（Excel 落桌面弹确认卡）
+    assert.strictEqual(tools2.toolRiskOf('export_excel', { argsJson: '{"title":"a","rows":[["b"]],"save_to":"Desktop"}' }), 'high', 'export_excel+save_to 应升 high（含本地写入）');
+    assert.strictEqual(tools2.toolRiskOf('export_excel', { argsJson: '{"title":"a","rows":[["b"]]}' }), 'medium', 'export_excel 不带 save_to 维持 medium');
   });
   // BugFix（2026-12-08 会话36实锤）：产物标记修复器——模型把 [WORD:url|名] 改写成
   // markdown 链接致前端下载卡消失（用户视角「生成了没结果」）
@@ -1370,6 +1373,9 @@ function t(name, fn) {
     // CHART 同构
     r = repairArtifactMarkers('[销售图表](CHART:/uploads/charts/c-123.html)');
     assert.strictEqual(r, '[CHART:/uploads/charts/c-123.html|销售图表]', 'CHART 链接形态应修回标记');
+    // EXCEL 同构（2026-12-08 export_excel）
+    r = repairArtifactMarkers('[销售数据表.xlsx](EXCEL:/uploads/exports/销售数据表-1796712345678.xlsx)');
+    assert.strictEqual(r, '[EXCEL:/uploads/exports/销售数据表-1796712345678.xlsx|销售数据表.xlsx]', 'EXCEL 链接形态应修回标记');
     // AUDIO 无标签形态
     r = repairArtifactMarkers('[语音播报](AUDIO:/uploads/audio/a-1.mp3)');
     assert.strictEqual(r, '[AUDIO:/uploads/audio/a-1.mp3]', 'AUDIO 链接形态应修回无标签标记');
@@ -1387,12 +1393,12 @@ function t(name, fn) {
     assert.ok(r.includes('[WORD:/uploads/exports/a.docx|空文档.docx]') && r.includes('[说明](https://x.com/d)'), '混排场景双保留');
   });
   await t('扩展工具注册：TOOL_DEFS 合并后共 27 个（+browser_use U1-4）', () => {
-    const need = ['db_query', 'db_chart', 'web_search', 'web_fetch', 'stock_quote', 'export_word', 'tts', 'doc_review', 'run_code', 'local_exec', 'create_task'];
+    const need = ['db_query', 'db_chart', 'web_search', 'web_fetch', 'stock_quote', 'export_word', 'export_excel', 'tts', 'doc_review', 'run_code', 'local_exec', 'create_task'];
     need.forEach(n => assert.ok(tools.TOOL_DEFS[n], `缺少工具 ${n}`));
     // P3-2 工具市场扩展（2026-11-06）：11 个新工具（8 纯本地 + 3 网络），15 → 26
     const market = ['uuid_gen', 'hash_tool', 'base64_tool', 'json_tool', 'text_count', 'date_calc', 'unit_convert', 'cron_explain', 'weather_query', 'translate_text', 'exchange_rate'];
     market.forEach(n => assert.ok(tools.TOOL_DEFS[n], `缺少 P3-2 工具 ${n}`));
-    assert.strictEqual(Object.keys(tools.TOOL_DEFS).length, 27);
+    assert.strictEqual(Object.keys(tools.TOOL_DEFS).length, 28);
     [...need, ...market].forEach(n => assert.strictEqual(tools.TOOL_DEFS[n].schema.function.name, n, `schema 名不匹配 ${n}`));
     assert.strictEqual(tools.toolRiskOf('create_task'), 'high', 'create_task 应归 high（默认权限必弹确认卡）');
     // P3-2：11 个新工具全部 low（只读无副作用，不弹确认卡）
@@ -1552,6 +1558,50 @@ function t(name, fn) {
     assert.strictEqual(buf.slice(0, 2).toString(), 'PK', 'docx 应为 zip 容器');
     assert.ok(buf.length > 3000, 'docx 应有实质内容');
     fs.rmSync(fp, { force: true });
+  });
+  // 2026-12-08 会话37实锤补位：export_excel 三形态输入 → 真 xlsx 落盘可回读（exceljs 回读验内容/数字保真/表头样式）
+  await t('export_excel：rows/sheets/markdown 三形态 → xlsx 可回读 + 空数据引导 + 前端 EXCEL 卡就位', async () => {
+    const ExcelJS = require('exceljs');
+    const readFile = (p) => fs.readFileSync(path.join(__dirname, '..', 'public', p));
+    const del = (p) => fs.rmSync(path.join(__dirname, '..', 'public', p), { force: true });
+    // ① rows 单表形态：标记 + zip 容器 + 回读内容/数字保真/表头加粗
+    const out1 = await extra.export_excel.run({ title: '冒烟测试表格', rows: [['姓名', '年龄'], ['张三', 25], ['李四', 30]] });
+    assert.ok(/\[EXCEL:\/uploads\/exports\/[^\|]+\.xlsx\|冒烟测试表格\.xlsx\]/.test(out1), '应返回 EXCEL 标记：' + out1);
+    const m1 = /\[EXCEL:(\/uploads\/exports\/[^\|]+\.xlsx)\|/.exec(out1);
+    const buf1 = readFile(m1[1]);
+    assert.strictEqual(buf1.slice(0, 2).toString(), 'PK', 'xlsx 应为 zip 容器');
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(buf1);
+    const ws = wb.worksheets[0];
+    assert.strictEqual(ws.getCell('A1').value, '姓名', 'A1 应为表头');
+    assert.strictEqual(ws.getCell('B2').value, 25, '数字应保真（Excel 内可运算）');
+    assert.strictEqual(ws.getCell('A2').value, '张三', '数据行内容');
+    assert.strictEqual(ws.getCell('A1').font && ws.getCell('A1').font.bold, true, '表头应加粗');
+    del(m1[1]);
+    // ② sheets 多表形态（含 sheet 级 data 别名）→ 两个工作表
+    const out2 = await extra.export_excel.run({ title: '多表', sheets: [{ name: '表A', rows: [['x'], ['1']] }, { name: '表B', data: [['y'], ['2']] }] });
+    const m2 = /\[EXCEL:(\/uploads\/exports\/[^\|]+\.xlsx)\|/.exec(out2);
+    const wb2 = new ExcelJS.Workbook();
+    await wb2.xlsx.load(readFile(m2[1]));
+    assert.strictEqual(wb2.worksheets.length, 2, '应有 2 个工作表');
+    assert.strictEqual(wb2.worksheets[0].name, '表A', '工作表名应保留');
+    assert.strictEqual(wb2.worksheets[1].name, '表B', 'data 别名应同样成表');
+    del(m2[1]);
+    // ③ markdown 表格回退：跳过分隔行，两张表 → 两个工作表
+    const out3 = await extra.export_excel.run({ title: 'MD表', markdown: '| 列A | 列B |\n|---|---|\n| 1 | 2 |\n\n| 二a | 二b |\n|---|---|\n| 3 | 4 |' });
+    const m3 = /\[EXCEL:(\/uploads\/exports\/[^\|]+\.xlsx)\|/.exec(out3);
+    const wb3 = new ExcelJS.Workbook();
+    await wb3.xlsx.load(readFile(m3[1]));
+    assert.strictEqual(wb3.worksheets.length, 2, '两张 markdown 表 → 两个工作表');
+    assert.strictEqual(wb3.worksheets[0].getCell('A1').value, '列A', '分隔行应被跳过，首行为表头');
+    assert.strictEqual(wb3.worksheets[0].getCell('A2').value, '1', '数据行内容');
+    del(m3[1]);
+    // ④ 空数据引导（不生成文件）
+    const out4 = await extra.export_excel.run({ title: '空' });
+    assert.ok(/缺少表格数据/.test(out4), '空数据应引导传参：' + out4);
+    // ⑤ 前端 EXCEL 产物卡就位（回归守卫：标记改坏可修 + 前端能渲染）
+    const cc = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'chat-component.js'), 'utf8');
+    assert.ok(/\\\[EXCEL:/.test(cc), 'chat-component 应含 EXCEL 标记渲染');
   });
   await t('web_search 参数校验：空 query 返回提示；web_fetch 非 http 链接拒绝', async () => {
     const r1 = await extra.web_search.run({ query: '' });

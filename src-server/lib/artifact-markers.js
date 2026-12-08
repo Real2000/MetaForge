@@ -9,7 +9,7 @@
  * markdown 链接形态一律修回方括号标记——与 claim-verify 同一哲学：行为引导，
  * 不信任；确定性兜底，必生效。
  *
- * 覆盖形态：`[显示文本](KIND:url)` → KIND∈{WORD,CHART,AUDIO,PPT}
+ * 覆盖形态：`[显示文本](KIND:url)` → KIND∈{WORD,EXCEL,CHART,AUDIO,PPT}
  *   WORD/CHART → `[KIND:url|显示文本]`；AUDIO → `[AUDIO:url]`；
  *   PPT 标记含页数（[PPT:url|名|页]），链接形态丢页数——显示文本能解析出数字
  *   用之，否则回退 1（卡片可用性优先于页数精确）。
@@ -17,7 +17,7 @@
  */
 'use strict';
 
-const BROKEN_MARKER_LINK = /\[([^\[\]]+)\]\((WORD|CHART|PPT|AUDIO):(\/[^\(\)\s]+)\)/g;
+const BROKEN_MARKER_LINK = /\[([^\[\]]+)\]\((WORD|EXCEL|CHART|PPT|AUDIO):(\/[^\(\)\s]+)\)/g;
 
 /** 修复回复文本中被模型改坏的产物标记（幂等：正格标记不会被再次匹配） */
 function repairArtifactMarkers(text) {

@@ -11,7 +11,7 @@
  *   （即任何会被 STATIC_CACHE 缓存的资源变更），发版前必须 bump SW_VERSION，否则用户端拿旧缓存。
  * 提交前自检：git diff --name-only HEAD~1 | grep -E '^public/(js|css|vendor|sw\.js|index\.html)' 命中则必须改本常量。
  */
-const SW_VERSION = 'm5-v9'; // 2026-12-07 bump9：devices.js 下载改流式进度（40MB 约 1 分钟，静态「准备中」无反馈被当成卡死）
+const SW_VERSION = 'm5-v10'; // 2026-12-08 bump10：chat-component.js 新增 [EXCEL:url|名] Excel 产物下载卡（export_excel 工具配套）
 const STATIC_CACHE = `ap-static-${SW_VERSION}`;
 const NEVER_CACHE = [/^\/api\//, /\/sse/, /\/stream/, /\/files\/download/, /\?[^\s]*download/];
 
