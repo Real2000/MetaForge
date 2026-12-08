@@ -734,7 +734,7 @@ const export_word = {
     if (!md) return '缺少 markdown 参数（文档内容为空）';
     try {
       const url = await mdToWordFile(md, title);
-      return `Word 文档「${title}.docx」已生成：\n\n[WORD:${url}|${title}.docx]\n\n请在回答中原样保留以上标记（前端渲染为下载卡片），不要重复粘贴全文。`;
+      return `Word 文档「${title}.docx」已生成（保存在云端服务器）：\n\n[WORD:${url}|${title}.docx]\n\n请在回答中原样保留以上标记（前端渲染为下载卡片），不要重复粘贴全文，也不要把它改写成 markdown 链接。\n重要：文档在云端，不在用户的电脑上——请引导用户点击下载卡片获取文件；禁止声称文件已保存/已生成在用户桌面或任何本地文件夹。`;
     } catch (e) {
       return 'Word 导出失败：' + e.message;
     }

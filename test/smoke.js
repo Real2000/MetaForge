@@ -1341,6 +1341,32 @@ function t(name, fn) {
     const extra = require('../src-server/lib/tools-extra');
     assert.ok(extra.local_exec.schema.function.parameters.properties.op.enum.includes('delete'), 'schema enum 应含 delete');
   });
+  // BugFix（2026-12-08 会话36实锤）：产物标记修复器——模型把 [WORD:url|名] 改写成
+  // markdown 链接致前端下载卡消失（用户视角「生成了没结果」）
+  await t('artifact-markers：改坏的产物标记归一化 × 普通链接不误伤', () => {
+    const { repairArtifactMarkers } = require('../src-server/lib/artifact-markers');
+    // 正实锤（生产 11:27 现场）：markdown 链接形态修回方括号标记
+    let r = repairArtifactMarkers('[空文档.docx](WORD:/uploads/exports/空文档-1796700476264.docx)');
+    assert.strictEqual(r, '[WORD:/uploads/exports/空文档-1796700476264.docx|空文档.docx]', 'WORD 链接形态应修回标记');
+    // CHART 同构
+    r = repairArtifactMarkers('[销售图表](CHART:/uploads/charts/c-123.html)');
+    assert.strictEqual(r, '[CHART:/uploads/charts/c-123.html|销售图表]', 'CHART 链接形态应修回标记');
+    // AUDIO 无标签形态
+    r = repairArtifactMarkers('[语音播报](AUDIO:/uploads/audio/a-1.mp3)');
+    assert.strictEqual(r, '[AUDIO:/uploads/audio/a-1.mp3]', 'AUDIO 链接形态应修回无标签标记');
+    // PPT：页数可从标签解析则用之，否则回退 1
+    r = repairArtifactMarkers('[年度汇报](PPT:/uploads/ppt/p-9.pptx)');
+    assert.strictEqual(r, '[PPT:/uploads/ppt/p-9.pptx|年度汇报|1]', 'PPT 链接形态应修回标记（页数回退1）');
+    // 正格标记幂等（不被再次改写）
+    r = repairArtifactMarkers('[WORD:/uploads/exports/x.docx|原名.docx]');
+    assert.strictEqual(r, '[WORD:/uploads/exports/x.docx|原名.docx]', '正格标记应原样通过');
+    // 普通链接不误伤（https/相对路径）
+    r = repairArtifactMarkers('[官网](https://example.com) 和 [帮助](/help)');
+    assert.strictEqual(r, '[官网](https://example.com) 和 [帮助](/help)', '普通链接不应被改写');
+    // 事故现场杂混（标记+普通链接同段）
+    r = repairArtifactMarkers('文档已生成：[空文档.docx](WORD:/uploads/exports/a.docx)，详见 [说明](https://x.com/d)');
+    assert.ok(r.includes('[WORD:/uploads/exports/a.docx|空文档.docx]') && r.includes('[说明](https://x.com/d)'), '混排场景双保留');
+  });
   await t('扩展工具注册：TOOL_DEFS 合并后共 27 个（+browser_use U1-4）', () => {
     const need = ['db_query', 'db_chart', 'web_search', 'web_fetch', 'stock_quote', 'export_word', 'tts', 'doc_review', 'run_code', 'local_exec', 'create_task'];
     need.forEach(n => assert.ok(tools.TOOL_DEFS[n], `缺少工具 ${n}`));

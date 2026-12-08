@@ -1373,7 +1373,9 @@ router.post('/stream', async (req, res) => {
         return m;
       } catch { return m; }
     });
-    const outMasked = sanitizeFakeImages(piiMasked);
+    // 产物标记修复（2026-12-08 会话36实锤）：模型把 [WORD:url|名] 改写成 markdown 链接
+    // [名](WORD:url) → 前端下载卡渲染失效、用户视角「生成了没结果」。确定性归一化修回。
+    const outMasked = require('../lib/artifact-markers').repairArtifactMarkers(sanitizeFakeImages(piiMasked));
     let blockedNote = '';
     if (outMasked !== full) {
       const outCheck = check(full, 'output');
