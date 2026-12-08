@@ -164,7 +164,7 @@ const TOOL_DEFS = {
 
 // P3 扩展工具（2026-10-22）：Text2SQL / 图表 / 联网 / 行情 / Word 导出 / TTS / 文档评审（tools-extra.js 注册合并；只取工具定义，忽略其导出的辅助函数）
 const _extra = require('./tools-extra');
-for (const _k of ['db_query', 'db_chart', 'web_search', 'web_fetch', 'stock_quote', 'export_word', 'export_excel', 'tts', 'doc_review', 'run_code', 'local_exec', 'create_task']) {
+for (const _k of ['db_query', 'db_chart', 'web_search', 'web_fetch', 'stock_quote', 'export_word', 'export_excel', 'export_ppt', 'tts', 'doc_review', 'run_code', 'local_exec', 'create_task']) {
   if (_extra[_k] && _extra[_k].schema) TOOL_DEFS[_k] = _extra[_k];
 }
 
@@ -188,15 +188,15 @@ const TOOL_RISK = {
     // P3-2 工具市场（2026-11-06）：11 个新工具全部只读无副作用，与 web_search/stock_quote 同级 low
     'uuid_gen', 'hash_tool', 'base64_tool', 'json_tool', 'text_count', 'date_calc', 'unit_convert', 'cron_explain',
     'weather_query', 'translate_text', 'exchange_rate'],
-  medium: ['image_gen', 'export_word', 'export_excel', 'tts', 'run_code'],
+  medium: ['image_gen', 'export_word', 'export_excel', 'export_ppt', 'tts', 'run_code'],
   high: ['create_task', 'browser_use'], // P5.31：定时任务；U1-4：浏览器自动化（高危操作如网页操作需确认）
 };
 function toolRiskOf(name, ctx = {}) {
   if (name.startsWith('agent_call_') || name.startsWith('local_')) return 'high';
   // 2026-12-08「桌面生成 docx」：export_word 带 save_to 时内嵌本地落地动作（套调 local_exec
   // 的 download——写文件到用户电脑），风险随行为升 high（默认权限弹确认卡，卡片可见 save_to 参数）。
-  // 2026-12-08 会话37同构扩展 export_excel（「生成excel」需求，带 save_to 同样弹确认卡）
-  if ((name === 'export_word' || name === 'export_excel') && ctx.argsJson && /"save_to"\s*:/.test(String(ctx.argsJson))) return 'high';
+  // 同日同构扩展 export_excel / export_ppt（带 save_to 同样弹确认卡）
+  if ((name === 'export_word' || name === 'export_excel' || name === 'export_ppt') && ctx.argsJson && /"save_to"\s*:/.test(String(ctx.argsJson))) return 'high';
   // P5.32 MCP 细粒度分级（白名单式）：默认整类 high；仅当①执行上下文提供了智能体挂载的 MCP 清单
   // ②对应 server 管理员显式 trusted=1 ③该工具分级结果为 low 时才降为 low——任一不满足保守按 high。
   // 无 ctx（旧调用方/未知来源）与旧缓存（无 risk 字段）均安全回落 high，向后兼容。

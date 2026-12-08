@@ -6,6 +6,7 @@
  * ③ web_fetch 网页正文抓取（jina reader 优先 → 直抓降级）
  * ⑥ export_word Markdown 转 Word（docx 包，[WORD:url|文件名] 下载卡片）
  * ⑥b export_excel 结构化数据转 Excel（exceljs 包，[EXCEL:url|文件名] 下载卡片）
+ * ⑥c export_ppt 大纲转 PPT（pptxgenjs，与 PPT生成技能同源渲染器，[PPT:url|名|页] 卡片）
  * ② tts       语音合成（msedge-tts 微软接口，[AUDIO:url] 播放卡片）
  * ④ doc_review 知识库文档评审（合同/标书/通用三模板，报告 + Word 导出）
  * 由 tools.js 在加载时 Object.assign 合并进 TOOL_DEFS。
@@ -881,6 +882,104 @@ const export_excel = {
   },
 };
 
+/* =============== ⑥c export_ppt：大纲 → PPT（2026-12-08 会话37续实锤） ===============
+ * 事故现场：用户「给我生成一份PPT」→ 对话链路无 PPT 工具（只在「PPT生成」创作 tab 有），
+ * 模型把刚上线的 export_word/export_excel 当「最接近的替代品」连番顶包，用户要 PPT 却拿到
+ * Word/Excel，最后自认「无法直接生成 PPT」。补 export_ppt：与 PPT 生成技能共用渲染器
+ * （skills.renderPptOutline，白底蓝主色商务风），三形态输入：outline（对话内容保真首选）/
+ * markdown（幻灯片式）/ topic（主题兕底，内部模型自拟大纲）。 */
+/** 大纲归一化+鈐制：title≤40 / subtitle≤60 / pages≤12（每页 points≤6、每条≤120字） */
+function pptOutlineOf(v) {
+  let o = v;
+  if (typeof o === 'string') { try { o = JSON.parse(o); } catch { o = null; } } // 模型偶发把 JSON 当字符串传
+  if (!o || typeof o !== 'object') return null;
+  const pages = Array.isArray(o.pages) ? o.pages
+    .filter(p => p && typeof p === 'object' && (p.title || Array.isArray(p.points)))
+    .slice(0, 12)
+    .map(p => ({
+      title: String(p.title || '').trim().slice(0, 40),
+      points: (Array.isArray(p.points) ? p.points : []).map(x => String(x ?? '').trim()).filter(Boolean).slice(0, 6).map(x => x.slice(0, 120)),
+    })) : [];
+  if (!pages.length) return null;
+  return {
+    title: String(o.title || '').trim().slice(0, 40) || pages[0].title || '演示文稿',
+    subtitle: String(o.subtitle || '').trim().slice(0, 60),
+    pages,
+  };
+}
+/** 幻灯片式 Markdown → 大纲：# 主标题 / ## 页标题 / 列表或普通行=要点（事故现场模型就爱写这种） */
+function mdToPptOutline(md) {
+  const o = { title: '', subtitle: '', pages: [] };
+  let cur = null;
+  for (const raw of String(md || '').replace(/\r\n/g, '\n').split('\n')) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (/^#\s+/.test(line)) { if (!o.title) o.title = line.replace(/^#\s+/, '').trim().slice(0, 40); continue; }
+    if (/^#{2,}\s+/.test(line)) { cur = { title: line.replace(/^#+\s+/, '').trim().slice(0, 40), points: [] }; o.pages.push(cur); continue; }
+    const li = line.replace(/^[-*+]\s+/, '').replace(/^\d+[.、]\s+/, '').trim();
+    if (!li) continue;
+    if (!cur) o.subtitle = (o.subtitle ? o.subtitle + ' ' : '') + li; // 首个 ## 前的非标题行作副标题
+    else if (cur.points.length < 6) cur.points.push(li.slice(0, 120));
+  }
+  o.subtitle = o.subtitle.slice(0, 60);
+  o.pages = o.pages.filter(p => p.title || p.points.length).slice(0, 12).map(p => ({ title: p.title || '内容页', points: p.points }));
+  if (!o.pages.length) return null;
+  o.title = o.title || o.pages[0].title || '演示文稿';
+  return o;
+}
+/** 渲染结果统一收尾：save_to 落地（与 export_word/excel 同构）或云端 [PPT:url|名|页] 卡片 */
+async function pptLandOrCloud(r, args, ctx) {
+  const name = String(r.filename || `${r.title}.pptx`);
+  const saveTo = String(args.save_to || '').trim().replace(/^\/+|\/+$/g, '');
+  if (saveTo) {
+    if (!/^[\w\u4e00-\u9fa5 ./-]{1,120}$/.test(saveTo)) return `PPT「${name}」已生成（云端）：\n\n[PPT:${r.url}|${name}|${r.pages}]\n\n但 save_to 参数不合法（仅允许目录名，如 Desktop），已跳过本地保存，请让用户点击下载卡片获取文件。`;
+    const saved = await local_exec.run({ op: 'download', url: r.url, target: `${saveTo}/${name}` }, { username: ctx?.username });
+    const s = String(saved);
+    if (s.includes('✅') || s.includes('"ok":true')) {
+      return `PPT「${name}」已生成（共 ${r.pages} 页）并保存到用户本地：${s}`;
+    }
+    return `PPT「${name}」已生成（云端）：\n\n[PPT:${r.url}|${name}|${r.pages}]\n\n但保存到用户本地失败——${s.slice(0, 200)}\n请把失败原因如实告诉用户，并引导用户点击下载卡片手动保存。`;
+  }
+  return `PPT「${r.title}」已生成（共 ${r.pages} 页，保存在云端服务器）：\n\n[PPT:${r.url}|${name}|${r.pages}]\n\n请在回答中原样保留以上标记（前端渲染为下载卡片），不要重复粘贴全文，也不要把它改写成 markdown 链接。\n说明：文件在云端，不在用户的电脑上。若用户希望文件直接出现在他的电脑（如「保存到桌面」「在桌面生成」），请重新调用本工具并传 save_to 参数（如 save_to: "Desktop"）把文件落到本地；仅保存云端时引导用户点击下载卡片。`;
+}
+const export_ppt = {
+  schema: {
+    type: 'function',
+    function: {
+      name: 'export_ppt',
+      description: '把演示文稿大纲生成为 PowerPoint 文件（.pptx，商务风模板：封面+内容页），生成下载链接。用户要「PPT/演示文稿/幻灯片」时必须用本工具——禁止用 export_word/export_excel 顶包（格式不对，用户拿到的不是 PPT）。优先把对话中已确定的内容整理成 outline 参数直传（保真）；只有主题没有内容时才传 topic。',
+      parameters: {
+        type: 'object',
+        properties: {
+          title: { type: 'string', description: '演示文稿标题（可选，缺省用 outline 内的 title）' },
+          outline: { type: 'object', description: '结构化大纲（首选）：{"title":"主标题","subtitle":"副标题","pages":[{"title":"页标题","points":["要点1","要点2"]}]}，≤12 页、每页 ≤6 要点' },
+          markdown: { type: 'string', description: '幻灯片式 Markdown（备选）：# 主标题、## 页标题、列表行或普通行=要点' },
+          topic: { type: 'string', description: '主题兕底（仅当无 outline/markdown 时）：平台内部模型围绕主题自拟大纲（内容保真度低）' },
+          save_to: { type: 'string', description: '可选：直接保存到用户本地电脑的目录（相对其主目录的路径，如 "Desktop" 保存到桌面）。用户说「保存到桌面」「在桌面生成」时传此参数；不传则仅生成云端下载卡片。带此参数会写文件到用户电脑，需用户在确认卡上批准。' },
+        },
+        required: [],
+      },
+    },
+  },
+  run: async (args, ctx) => {
+    // ① 内容归一化：outline（对象或 JSON 字符串）> markdown > topic 三形态
+    let outline = pptOutlineOf(args.outline);
+    if (!outline && String(args.markdown || '').trim()) outline = mdToPptOutline(String(args.markdown));
+    try {
+      if (!outline && String(args.topic || '').trim()) {
+        const { genPPT } = require('./skills'); // 主题兕底：内部模型自拟大纲（与 PPT 生成技能同链路）
+        return await pptLandOrCloud(await genPPT(String(args.topic)), args, ctx);
+      }
+      if (!outline) return '缺少演示文稿内容：请传 outline（如 {"title":"主标题","pages":[{"title":"页标题","points":["要点1","要点2"]}]}）或 markdown（# 主标题、## 页标题、列表=要点）；只有主题时传 topic。';
+      if (String(args.title || '').trim()) outline.title = String(args.title).trim().slice(0, 40); // 显式 title 优先
+      const { renderPptOutline } = require('./skills');
+      return await pptLandOrCloud(await renderPptOutline(outline, outline.title), args, ctx);
+    } catch (e) {
+      return 'PPT 导出失败：' + e.message;
+    }
+  },
+};
+
 /* =============== ② tts：语音合成（P4 2026-10-22：优先自有昇腾算力 Qwen3-TTS，微软 msedge-tts 回退） =============== */
 const VOICE_RE = /^[a-z]{2,3}-[A-Z]{2,}-\w+$/;
 const tts = {
@@ -1530,4 +1629,4 @@ const create_task = {
   },
 };
 
-module.exports = { db_query, db_chart, web_search, web_fetch, stock_quote, export_word, export_excel, tts, doc_review, run_code, local_exec, create_task, sanitizeSelectSql, fileIdOf, assertPublicHttpUrl, fetchWithRedirectGuard, ipIsPrivate };
+module.exports = { db_query, db_chart, web_search, web_fetch, stock_quote, export_word, export_excel, export_ppt, tts, doc_review, run_code, local_exec, create_task, sanitizeSelectSql, fileIdOf, assertPublicHttpUrl, fetchWithRedirectGuard, ipIsPrivate };

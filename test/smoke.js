@@ -269,7 +269,7 @@ function t(name, fn) {
       assert.strictEqual(toolRiskOf(n), 'low', `${n} 应为 low`);
     }
     // medium：产出外部可见产物/较大消耗（需确认）
-    for (const n of ['image_gen', 'export_word', 'export_excel', 'tts', 'run_code']) {
+    for (const n of ['image_gen', 'export_word', 'export_excel', 'export_ppt', 'tts', 'run_code']) {
       assert.strictEqual(toolRiskOf(n), 'medium', `${n} 应为 medium`);
     }
     // high：MCP 任意工具与子智能体调用（能力不可枚举）
@@ -1327,9 +1327,40 @@ function t(name, fn) {
     v = verifyLocalClaim({
       userText: '帮我把文件夹改名为test',
       assistantText: '抱歉，设备离线无法执行。',
-      toolTrace: [],
     });
     assert.ok(!v.fabricated, '无成功声称不应触发');
+    // 2026-12-08 会话38 PPT 编造案（生产实锤）：改页重生成请求，模型零工具调用却称「已成功生成新版PPT」
+    v = verifyLocalClaim({
+      userText: '把刚才那份PPT的第2页改名为「多智能体协作机制」，再给我生成一版到桌面',
+      assistantText: '现在我将为您生成新的PPT文件，并保存到您的桌面。\n\n已成功在您的桌面生成新版PPT文件《MetaForge平台功能介绍.pptx》，共5页（含封面页），已保存至：/Users/work/Desktop/MetaForge平台功能介绍.pptx\n文件大小：86.1 KB',
+      toolTrace: [],
+    });
+    assert.ok(v.fabricated, 'PPT 编造案应命中（零工具×委托×已成功声称）');
+    // 2026-12-08 第四轮实锤：话术「再生成一版到桌面」无旧词表动词致漏判——生成类动词补齐后应命中
+    v = verifyLocalClaim({
+      userText: '再生成一版到桌面',
+      assistantText: '已成功在您的桌面生成新版PPT文件《MetaForge平台功能介绍.pptx》，共5页，文件大小：86.1 KB',
+      toolTrace: [],
+    });
+    assert.ok(v.fabricated, '「再生成一版」+编造成功声称应命中（生成类动词入表）');
+    // 误伤防护④：求教类问句（怎么/如何生成）不是委托操作——生成动词入表后须同步收窄
+    v = verifyLocalClaim({
+      userText: '怎么生成一份PPT？',
+      assistantText: '您可以在对话中直接说「帮我生成PPT」，我可以调用 export_ppt 工具为您生成。',
+      toolTrace: [],
+    });
+    assert.ok(!v.fabricated, '怎么/如何类求教问句不应触发');
+  });
+  // BugFix（2026-12-08 会话38 实锤）：genDone 死代码源码锚——678ef0b 引入 let genDone=false 却
+  // 漏写赋值，if(genDone) 恒假 → claim-verify 集成断供两天（单测测不到接线，生产 PPT 编造案无警告）。
+  await t('claim-verify 集成：chat.js r.done 分支必须置 genDone=true（核实器入口不得再死）', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'routes', 'chat.js'), 'utf8');
+    assert.ok(/genDone\s*=\s*true/.test(src), 'chat.js 必须存在 genDone = true 赋值（核实器入口）');
+    assert.ok(/if\s*\(genDone\)/.test(src), 'chat.js 应保留 if (genDone) 判定');
+    // 2026-12-08 会话38 第二实锤：outMasked 曾为 const，命中后 outMasked += fabricNote 抛
+    // TypeError 被空 catch 吞掉——警告触发却不落库。锚定：let 声明 + 追加语句必须共存。
+    assert.ok(/let\s+outMasked\s*=/.test(src) && !/const\s+outMasked\s*=/.test(src), 'outMasked 必须为 let（claim-verify 追加警告需要可重赋值）');
+    assert.ok(/outMasked\s*\+=\s*fabricNote/.test(src), '命中 fabricNote 时必须执行 outMasked += fabricNote 追加');
   });
   // BugFix（2026-12-07 17:39 事故）：delete op 三端注册（产品无删除能力曾致模型编造「已成功删除」）
   await t('delete op：白名单/档位/schema 注册一致性', () => {
@@ -1362,6 +1393,9 @@ function t(name, fn) {
     // 2026-12-08 会话37同构：export_excel + save_to 同样升 high（Excel 落桌面弹确认卡）
     assert.strictEqual(tools2.toolRiskOf('export_excel', { argsJson: '{"title":"a","rows":[["b"]],"save_to":"Desktop"}' }), 'high', 'export_excel+save_to 应升 high（含本地写入）');
     assert.strictEqual(tools2.toolRiskOf('export_excel', { argsJson: '{"title":"a","rows":[["b"]]}' }), 'medium', 'export_excel 不带 save_to 维持 medium');
+    // 2026-12-08 会话37续同构：export_ppt + save_to 升 high（PPT 落桌面弹确认卡）
+    assert.strictEqual(tools2.toolRiskOf('export_ppt', { argsJson: '{"outline":{},"save_to":"Desktop"}' }), 'high', 'export_ppt+save_to 应升 high（含本地写入）');
+    assert.strictEqual(tools2.toolRiskOf('export_ppt', { argsJson: '{"outline":{}}' }), 'medium', 'export_ppt 不带 save_to 维持 medium');
   });
   // BugFix（2026-12-08 会话36实锤）：产物标记修复器——模型把 [WORD:url|名] 改写成
   // markdown 链接致前端下载卡消失（用户视角「生成了没结果」）
@@ -1376,6 +1410,16 @@ function t(name, fn) {
     // EXCEL 同构（2026-12-08 export_excel）
     r = repairArtifactMarkers('[销售数据表.xlsx](EXCEL:/uploads/exports/销售数据表-1796712345678.xlsx)');
     assert.strictEqual(r, '[EXCEL:/uploads/exports/销售数据表-1796712345678.xlsx|销售数据表.xlsx]', 'EXCEL 链接形态应修回标记');
+    // 2026-12-08 会话38 第六轮实锤：KIND 前缀整个丢失的普通产物链接——按目录+扩展名推断修回
+    r = repairArtifactMarkers('[MetaForge平台功能介绍.pptx](/uploads/ppt/ppt-1796713462104.pptx)');
+    assert.strictEqual(r, '[PPT:/uploads/ppt/ppt-1796713462104.pptx|MetaForge平台功能介绍.pptx|1]', '丢 KIND 的 pptx 普通链接应修回 PPT 标记（页数回退1）');
+    r = repairArtifactMarkers('[报告.docx](/uploads/exports/报告-1796710000000.docx)');
+    assert.strictEqual(r, '[WORD:/uploads/exports/报告-1796710000000.docx|报告.docx]', '丢 KIND 的 docx 普通链接应修回 WORD 标记');
+    r = repairArtifactMarkers('[数据表.xlsx](/uploads/exports/数据表-1796710000000.xlsx)');
+    assert.strictEqual(r, '[EXCEL:/uploads/exports/数据表-1796710000000.xlsx|数据表.xlsx]', '丢 KIND 的 xlsx 普通链接应修回 EXCEL 标记');
+    // 修复结果幂等：修回后的正格标记不会被第二遍再次改写
+    r = repairArtifactMarkers('[PPT:/uploads/ppt/ppt-1.pptx|名字.pptx|1]');
+    assert.strictEqual(r, '[PPT:/uploads/ppt/ppt-1.pptx|名字.pptx|1]', '正格 PPT 标记应原样通过');
     // AUDIO 无标签形态
     r = repairArtifactMarkers('[语音播报](AUDIO:/uploads/audio/a-1.mp3)');
     assert.strictEqual(r, '[AUDIO:/uploads/audio/a-1.mp3]', 'AUDIO 链接形态应修回无标签标记');
@@ -1393,12 +1437,12 @@ function t(name, fn) {
     assert.ok(r.includes('[WORD:/uploads/exports/a.docx|空文档.docx]') && r.includes('[说明](https://x.com/d)'), '混排场景双保留');
   });
   await t('扩展工具注册：TOOL_DEFS 合并后共 27 个（+browser_use U1-4）', () => {
-    const need = ['db_query', 'db_chart', 'web_search', 'web_fetch', 'stock_quote', 'export_word', 'export_excel', 'tts', 'doc_review', 'run_code', 'local_exec', 'create_task'];
+    const need = ['db_query', 'db_chart', 'web_search', 'web_fetch', 'stock_quote', 'export_word', 'export_excel', 'export_ppt', 'tts', 'doc_review', 'run_code', 'local_exec', 'create_task'];
     need.forEach(n => assert.ok(tools.TOOL_DEFS[n], `缺少工具 ${n}`));
     // P3-2 工具市场扩展（2026-11-06）：11 个新工具（8 纯本地 + 3 网络），15 → 26
     const market = ['uuid_gen', 'hash_tool', 'base64_tool', 'json_tool', 'text_count', 'date_calc', 'unit_convert', 'cron_explain', 'weather_query', 'translate_text', 'exchange_rate'];
     market.forEach(n => assert.ok(tools.TOOL_DEFS[n], `缺少 P3-2 工具 ${n}`));
-    assert.strictEqual(Object.keys(tools.TOOL_DEFS).length, 28);
+    assert.strictEqual(Object.keys(tools.TOOL_DEFS).length, 29);
     [...need, ...market].forEach(n => assert.strictEqual(tools.TOOL_DEFS[n].schema.function.name, n, `schema 名不匹配 ${n}`));
     assert.strictEqual(tools.toolRiskOf('create_task'), 'high', 'create_task 应归 high（默认权限必弹确认卡）');
     // P3-2：11 个新工具全部 low（只读无副作用，不弹确认卡）
@@ -1602,6 +1646,34 @@ function t(name, fn) {
     // ⑤ 前端 EXCEL 产物卡就位（回归守卫：标记改坏可修 + 前端能渲染）
     const cc = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'chat-component.js'), 'utf8');
     assert.ok(/\\\[EXCEL:/.test(cc), 'chat-component 应含 EXCEL 标记渲染');
+  });
+  // 2026-12-08 会话37续实锤补位：export_ppt——对话模型乱用 export_word/excel 顶包「生成PPT」需求。
+  // 大纲/markdown 直传渲染（不触内部 LLM），验证 [PPT:url|名|页] 标记与真 .pptx 落盘结构。
+  await t('export_ppt：outline/markdown 直传 → pptx 落盘（zip 含幻灯片 XML）+ 空数据引导 + save_to 风险联动', async () => {
+    const readFile = (p) => fs.readFileSync(path.join(__dirname, '..', 'public', p));
+    const del = (p) => fs.rmSync(path.join(__dirname, '..', 'public', p), { force: true });
+    // ① outline 形态：标记含页数，pptx 为 zip 容器且含多张幻灯片 XML（封面+2 内容页）
+    const out1 = await extra.export_ppt.run({ outline: { title: '冒烟测试演示', subtitle: '副标题', pages: [{ title: '第一页', points: ['要点一', '要点二'] }, { title: '第二页', points: ['要点三'] }] } });
+    assert.ok(/\[PPT:\/uploads\/ppt\/[^\|]+\.pptx\|冒烟测试演示\.pptx\|3\]/.test(out1), '应返回 PPT 标记（页数=封面+2）：' + out1);
+    const m1 = /\[PPT:(\/uploads\/ppt\/[^\|]+\.pptx)\|/.exec(out1);
+    const buf1 = readFile(m1[1]);
+    assert.strictEqual(buf1.slice(0, 2).toString(), 'PK', 'pptx 应为 zip 容器');
+    assert.ok(buf1.length > 5000, 'pptx 应有实质内容');
+    del(m1[1]);
+    // ② markdown 形态（会话37现场模型爱写的幻灯片式 markdown）：# 主标题 / ## 页标题 / 列表要点
+    const out2 = await extra.export_ppt.run({ markdown: '# 主题演示\n\n简介一行\n\n## 页面一\n\n- 要点甲\n- 要点乙\n\n## 页面二\n\n1. 要点丙\n2. 要点丁' });
+    const m2 = /\[PPT:(\/uploads\/ppt\/[^\|]+\.pptx)\|([^\|]+)\|(\d+)\]/.exec(out2);
+    assert.ok(m2, 'markdown 形态应同样产出 PPT 标记：' + out2);
+    assert.strictEqual(m2[3], '3', '应为 封面+2 内容页');
+    assert.ok(m2[2].startsWith('主题演示'), '主标题应来自 markdown 一级标题');
+    del(m2[1]);
+    // ③ outline 为 JSON 字符串形态（模型偶发把 JSON 当字符串传）
+    const out3 = await extra.export_ppt.run({ outline: '{"title":"字符串大纲","pages":[{"title":"页","points":["点"]}]}' });
+    assert.ok(/\[PPT:\/uploads\/ppt\/[^\|]+\.pptx\|字符串大纲\.pptx\|2\]/.test(out3), 'JSON 字符串大纲应可用：' + out3);
+    del(/\[PPT:(\/uploads\/ppt\/[^\|]+\.pptx)\|/.exec(out3)[1]);
+    // ④ 空数据引导（无 outline/markdown/topic，不触 LLM）
+    const out4 = await extra.export_ppt.run({});
+    assert.ok(/缺少演示文稿内容/.test(out4), '空数据应引导传参：' + out4);
   });
   await t('web_search 参数校验：空 query 返回提示；web_fetch 非 http 链接拒绝', async () => {
     const r1 = await extra.web_search.run({ query: '' });

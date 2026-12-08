@@ -19,9 +19,15 @@
 
 const BROKEN_MARKER_LINK = /\[([^\[\]]+)\]\((WORD|EXCEL|CHART|PPT|AUDIO):(\/[^\(\)\s]+)\)/g;
 
+// 2026-12-08 会话38 第六轮实锤：模型把 [PPT:url|名|页] 改写成普通 markdown 链接且**丢掉 KIND
+// 前缀**（[名](/uploads/ppt/xxx.pptx)）——上述正则不命中，下载卡同样消失。按产物目录+扩展名
+// 确定性推断 KIND 修回（/uploads/ppt/*.pptx→PPT、exports/*.docx→WORD、exports/*.xlsx→EXCEL）；
+// PPT 页数丢失回退 1（与链接形态回退一致：卡片可用性优先于页数精确）。
+const PLAIN_EXPORT_LINK = /\[([^\[\]]+)\]\((\/uploads\/(?:ppt\/[\w.%\u4e00-\u9fa5-]+\.pptx|exports\/[\w.%\u4e00-\u9fa5-]+\.(?:docx|xlsx)))\)/g;
+
 /** 修复回复文本中被模型改坏的产物标记（幂等：正格标记不会被再次匹配） */
 function repairArtifactMarkers(text) {
-  return String(text || '').replace(BROKEN_MARKER_LINK, (all, label, kind, url) => {
+  let out = String(text || '').replace(BROKEN_MARKER_LINK, (all, label, kind, url) => {
     const name = String(label).trim() || '文档';
     if (kind === 'AUDIO') return `[AUDIO:${url}]`;
     if (kind === 'PPT') {
@@ -29,6 +35,13 @@ function repairArtifactMarkers(text) {
       return `[PPT:${url}|${name}|${pages}]`;
     }
     return `[${kind}:${url}|${name}]`;
+  });
+  // 第二遍：KIND 前缀被整个丢掉的普通产物链接（按目录+扩展名推断修回；普通链接不受影响）
+  return out.replace(PLAIN_EXPORT_LINK, (all, label, url) => {
+    const name = String(label).trim() || '文件';
+    if (/\.pptx$/i.test(url)) return `[PPT:${url}|${name}|1]`;
+    if (/\.xlsx$/i.test(url)) return `[EXCEL:${url}|${name}]`;
+    return `[WORD:${url}|${name}]`;
   });
 }
 

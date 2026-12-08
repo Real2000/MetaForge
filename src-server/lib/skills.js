@@ -154,7 +154,18 @@ async function genPPT(topic) {
     throw new Error('大纲生成失败，请重试（模型未返回有效结构）');
   }
 
-  // 2. pptxgenjs 渲染（白底 + 蓝色主色，简洁商务风）
+  // 2. 共用渲染器（2026-12-08 抽出：export_ppt 工具与主题式 genPPT 同源，观感一致）
+  return renderPptOutline(outline, t);
+}
+
+/**
+ * 大纲 JSON → pptxgenjs 渲染落盘（白底+蓝主色简洁商务风）。
+ * genPPT（主题式，内部先生成大纲）与 export_ppt 工具（对话模型直传大纲）共用。
+ * 入参 outline：{title, subtitle, pages:[{title, points[]}]}；返回 {url, filename, pages, title}。
+ * 2026-12-08 抽出动机：对话链路无 PPT 工具，模型乱用 export_word/excel 顶包（会话37实锤）。
+ */
+async function renderPptOutline(outline, fallbackTopic) {
+  const t = String(fallbackTopic || '').trim();
   const PptxGenJS = require('pptxgenjs');
   const pptx = new PptxGenJS();
   pptx.defineLayout({ name: 'W16x9', width: 13.33, height: 7.5 });
@@ -191,11 +202,11 @@ async function genPPT(topic) {
     s.addText(`${idx + 1 + 1}`, { x: 12.5, y: 6.95, w: 0.6, h: 0.4, fontSize: 11, color: '94A3B8', align: 'right' });
   });
 
-  // 3. 落盘
+  // 落盘
   const dir = path.join(UPLOAD_ROOT, 'ppt');
   fs.mkdirSync(dir, { recursive: true });
   const fname = `ppt-${Date.now()}.pptx`;
-  const safeTitle = (outline.title || t).replace(/[\\\\/:*?\"<>|]/g, '').slice(0, 30) || 'AI演示文稿';
+  const safeTitle = (outline.title || t).replace(/[\\/:*?\"<>|]/g, '').slice(0, 30) || 'AI演示文稿';
   await pptx.writeFile({ fileName: path.join(dir, fname) });
   return { url: `/uploads/ppt/${fname}`, filename: `${safeTitle}.pptx`, pages: outline.pages.length + 1, title: outline.title || t };
 }
@@ -230,4 +241,4 @@ async function genTTS(text, voice = '') {
   throw new Error(`昇腾 TTS 合成失败（已尝试 ${providers.length} 个供应商）——${errs.join('；').slice(0, 160)}`);
 }
 
-module.exports = { genImage, createVideoTask, queryVideoTask, genPPT, genTTS, providers, videoProviderOf, rememberVideoOwner, videoOwnerOf };
+module.exports = { genImage, createVideoTask, queryVideoTask, genPPT, renderPptOutline, genTTS, providers, videoProviderOf, rememberVideoOwner, videoOwnerOf };
