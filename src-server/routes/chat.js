@@ -971,6 +971,7 @@ router.post('/stream', async (req, res) => {
 ◆ 整理文件：📎 附件（PDF/DOCX/XLSX/CSV/TXT/MD）自动解析为文本（Excel 为 Markdown 表格）——提取关键信息、汇总摘要、输出脑图大纲（markdown 层级列表）或整理成新文档。
 ◆ 深度调研：用 web_search 检索 + web_fetch 抓取原文，多源交叉整理行业资讯/竞品动向；用户要"持续监控/定时推送/每天提醒"时，直接用 create_task 工具创建定时任务（把监控对象、信息源要求与输出格式写成自包含指令；创建前会弹确认卡，向用户展示中文计划预览）。
 ◆ 文档PPT：报告/公文/总结直接撰写；用户要 Word 文档时**必须用 export_word 工具**（title+markdown 参数，勿用 run_code 拼 XML）；要 Excel 表格/数据表时**必须用 export_excel 工具**（title+sheets 或 rows 参数，勿用 run_code 拼 CSV——沙箱无 require 必败）；要 PPT/演示文稿时**必须用 export_ppt 工具**（outline 参数直传大纲保真，禁止拿 export_word/export_excel 顶包——格式不对，用户拿到的不是 PPT）；调用 export_ppt 时把大纲直接写进 outline 参数、不要在回复正文里先粘贴大纲 JSON 再调工具（浪费输出额度还易截断）。「📊 PPT生成」标签页为独立入口，对话内一律用 export_ppt。
+◆ 图表可视化：需要流程图/架构图/时序图/思维导图/甘特图/类图时，直接输出 \`\`\`mermaid 围栏代码块（graph TD/LR、sequenceDiagram、mindmap、gantt、classDiagram 等，前端自动渲染成图）——不要用纯文字列表描述流程或架构结构；图内节点文字要简短。
 ◆ 代码应用：数据计算/转换/批量处理用 run_code 沙箱执行（fs 为全局）；生成演示页面/小工具时让沙箱产出 .html 文件并给用户预览链接。
 
 【本机能力】你已连接用户的本地设备（若已配对），具备工具 local_exec：可在用户桌面/主目录创建文件夹、重命名/移动/删除、打开本机应用（macOS 应用用注册英文名，如备忘录=Notes）、列目录、发系统通知、把云端文件下载到本地（download op）。当用户要求操作其电脑（如"在桌面建文件夹""改名""打开某应用"）时：
@@ -988,13 +989,16 @@ router.post('/stream', async (req, res) => {
       system += `\n\n【用户特征变量】以下变量用于记录用户特征，使回复更个性化（对话中自然获取，无需逐一追问）：\n${agentVariables.map(v => `- ${v.name}：${v.desc || '（未描述）'}`).join('\n')}`;
     }
     let memRows = [];
-    if (agent?.long_memory) {
+    // B（2026-12-08 能力对标）：首页助手（agent=null）走 agent_id=0 哨兵记忆通道，默认开启长期记忆
+    // （智能体仍按其 long_memory 开关；哨兵 0 不与真实智能体 id 冲突——自增从 1 起）
+    if (agent?.long_memory || !agent) {
+      const memAgentId = agent ? agent.id : 0;
       // M4 AI-05：按当前 query 语义相关性召回 Top-K（替代固定 LIMIT 20 全量注入）；低置信/长期未用记忆衰减；
       // 嵌入不可用自动降级本地哈希，任何异常回落旧行为（type ASC/confidence DESC LIMIT 20），0 阻断
       try {
-        memRows = await require('../lib/memory-recall').recallMemories(agent.id, req.user.username, chatInput.trim() || input, { topK: 8, trace: retrievalTrace });
+        memRows = await require('../lib/memory-recall').recallMemories(memAgentId, req.user.username, chatInput.trim() || input, { topK: 8, trace: retrievalTrace });
       } catch {
-        memRows = dal.q('SELECT fact, type, confidence FROM agent_memories WHERE agent_id=? AND username=? ORDER BY type ASC, confidence DESC LIMIT 20', [agent.id, req.user.username]);
+        memRows = dal.q('SELECT fact, type, confidence FROM agent_memories WHERE agent_id=? AND username=? ORDER BY type ASC, confidence DESC LIMIT 20', [memAgentId, req.user.username]);
       }
       if (memRows.length) {
         system += `\n\n【长期记忆】已记住的当前用户特征（回复时自然利用，无需重复询问）：\n${memRows.map(m => '- ' + m.fact).join('\n')}`;
@@ -1511,8 +1515,9 @@ router.post('/stream', async (req, res) => {
       .then(title => {
         if (title) send('title', { sid: session_id, title });
         // 长期记忆：开启后异步提取本轮值得记住的用户特征事实
-        if (!stopped && agent?.long_memory) { // P5.29：停止的对话不提取记忆（内容不完整）
-          return extractMemory(agent, req.user.username, input, outMasked);
+        // B（2026-12-08）：首页助手走 agent_id=0 哨兵同样提取（无 agent 时代入 { id: 0 }）
+        if (!stopped && (agent?.long_memory || !agent)) { // P5.29：停止的对话不提取记忆（内容不完整）
+          return extractMemory(agent || { id: 0 }, req.user.username, input, outMasked);
         }
       })
       .catch(() => { /* 建议/标题/记忆生成失败不影响对话 */ })

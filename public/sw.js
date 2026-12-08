@@ -11,7 +11,7 @@
  *   （即任何会被 STATIC_CACHE 缓存的资源变更），发版前必须 bump SW_VERSION，否则用户端拿旧缓存。
  * 提交前自检：git diff --name-only HEAD~1 | grep -E '^public/(js|css|vendor|sw\.js|index\.html)' 命中则必须改本常量。
  */
-const SW_VERSION = 'm5-v11'; // 2026-12-08 bump11：对话页对齐 TeleAgent 桌面端——空状态欢迎页（能力行+场景卡+换一换）/会话运行中徽标/输入区（拖拽调高·涉敏提示·免责行·设备徽标）/头部安全标签
+const SW_VERSION = 'm5-v12'; // 2026-12-08 bump12：能力对标四件套——Mermaid 图表渲染（vendor 本地化）/首页助手长期记忆/export_word 格式偏好/任务完成通知
 const STATIC_CACHE = `ap-static-${SW_VERSION}`;
 const NEVER_CACHE = [/^\/api\//, /\/sse/, /\/stream/, /\/files\/download/, /\?[^\s]*download/];
 

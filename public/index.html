@@ -27,6 +27,8 @@
   <noscript>本平台需要启用 JavaScript 才能运行——请在浏览器设置中允许后刷新页面。</noscript>
   <!-- U0-2（N3-P3）实时语音前端：classic 脚本先于模块加载，挂载 window.VoiceRealtime 供聊天组件调用 -->
   <script src="/js/voice-realtime.js"></script>
+  <!-- 2026-12-08 A：Mermaid 图表渲染（流程图/架构图/时序图/思维导图），库本地化零外链 -->
+  <script src="/vendor/mermaid/mermaid.min.js"></script>
   <script type="module" src="/js/app.js"></script>
   <!-- P5.23 网络环境：Service Worker 离线缓存（静态资源 cache-first，API 永不缓存） -->
   <script>

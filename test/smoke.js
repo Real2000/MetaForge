@@ -1384,6 +1384,35 @@ function t(name, fn) {
     // D 头部安全状态标签
     assert.ok(appjs.includes('secure-badge'), '头部安全状态标签应在位');
   });
+  // ===== 2026-12-08 能力对标（喵桑清单 → MetaForge）：Mermaid 渲染 / 首页助手记忆 / 格式偏好 / 任务完成通知 =====
+  await t('能力对标：Mermaid 渲染/首页记忆哨兵/格式偏好归一化/任务完成通知（源码锚+行为）', () => {
+    const cc = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'chat-component.js'), 'utf8');
+    const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+    const chatSrc = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'routes', 'chat.js'), 'utf8');
+    const extraSrc = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'lib', 'tools-extra.js'), 'utf8');
+    const schedSrc = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'lib', 'scheduler.js'), 'utf8');
+    // A：Mermaid 库本地化 + 前端渲染管线 + 提示词引导
+    assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', 'vendor', 'mermaid', 'mermaid.min.js')), 'mermaid.min.js 应本地化进 vendor（零外链）');
+    assert.ok(cc.includes('mermaid-canvas') && cc.includes('renderMermaidCharts') && cc.includes('mermaidSvgCache'), '前端应有 Mermaid 渲染管线（含流式 hash 缓存）');
+    assert.ok(html.includes('/vendor/mermaid/mermaid.min.js'), 'index.html 应引入本地 mermaid 库');
+    assert.ok(chatSrc.includes('图表可视化'), '系统提示词应引导模型输出 mermaid 图表');
+    // B：首页助手记忆哨兵（agent=null 走 agent_id=0）
+    assert.ok((chatSrc.match(/agent\?\.long_memory \|\| !agent/g) || []).length >= 2, '记忆注入与提取两处都应放宽到首页助手（agent_id=0 哨兵）');
+    assert.ok(chatSrc.includes('memAgentId = agent ? agent.id : 0'), '注入应以 0 哨兵路由首页助手记忆');
+    // C：export_word 格式偏好（归一化行为单测）
+    const st1 = extra.wordStyleOf({ font: '微软雅黑', title_color: '#B22222', font_size: 12, line_height: 1.5, first_indent: 2 });
+    assert.deepStrictEqual({ ...st1 }, { font: '微软雅黑', titleColor: 'B22222', fontSize: 24, lineHeight: 360, firstIndent: 480 }, '用户偏好四件套应完整归一化（12pt=24半点、1.5倍=360、2字符=480twips）');
+    const st0 = extra.wordStyleOf(undefined);
+    assert.deepStrictEqual({ ...st0 }, { font: 'Microsoft YaHei', titleColor: '1F4E79', fontSize: 21, lineHeight: 300, firstIndent: 0 }, '不传 style 默认值应与历史行为逐项一致（零回归）');
+    const stJson = extra.wordStyleOf('{"font":"宋体"}');
+    assert.strictEqual(stJson.font, '宋体', 'JSON 字符串形态应可用');
+    const stBad = extra.wordStyleOf({ font: '微软<script>', font_size: 999, line_height: 99, first_indent: 99, title_color: 'zzz' });
+    assert.strictEqual(stBad.font, '微软script', '字体白名单清洗应剥除 XML 危险字符');
+    assert.ok(stBad.fontSize === 42 && stBad.lineHeight === 480 && stBad.titleColor === '1F4E79', '越界值应钳制到上下限，非法色号回退默认');
+    assert.ok(extraSrc.includes('style: { type:') && extraSrc.includes('wordStyleOf(args.style)'), 'export_word schema 与 run 应接线 style 参数');
+    // D：任务完成通知
+    assert.ok(schedSrc.includes('定时任务已完成'), '任务成功完成应推送站内通知（对齐「跑完发给你」）');
+  });
   // 2026-12-08 生产实锤：upsertCheckpoint 的 created_at 占位符缺参数（7列6槽只传5参）——
   // PG 生产 INSERT 报错被 ckSave 静默吞掉，P1-6 断网续跑与「会话运行中」判定双双失效；
   // 本地 SQLite 宽容绑定全绿，单测测不出。datetime('now') 本身是方言层合法构造

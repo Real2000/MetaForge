@@ -62,6 +62,44 @@ const SCENE_POOL = [
   { ic: '📚', title: '调研报告成文', desc: '多源交叉+引用，Word交付', prompt: '帮我写调研报告：结构化章节、数据引用标来源、结论先行，生成 Word 到桌面' },
 ];
 
+// ===== 2026-12-08 A：Mermaid 图表渲染（流程图/架构图/时序图/思维导图；库本地化 /vendor/mermaid，零外链） =====
+// SVG 按 hash 缓存：流式期间 bubble innerHTML 反复重建，缓存命中瞬时恢复已渲染的图；
+// 库未加载/语法错误均回退显示源码（不产生空白，用户体验不塌）
+const mermaidSvgCache = new Map(); // hash → svg HTML（失败缓存 'FALLBACK' + 源码 HTML）
+let mermaidInited = false, mermaidInitTried = false;
+function renderMermaidCharts(root) {
+  const nodes = (root || document).querySelectorAll('.mermaid-canvas[data-mmd]');
+  if (!nodes.length) return;
+  for (const n of nodes) {
+    const cached = mermaidSvgCache.get(n.dataset.mmd);
+    if (cached != null) { n.innerHTML = cached; n.classList.add(cached.startsWith('FALLBACK') ? 'mermaid-fallback' : 'mermaid-done'); continue; }
+    const code = n.textContent;
+    if (!code || !code.trim()) continue;
+    if (!window.mermaid) { // 库未加载（离线裁剪/加载失败）：回退源码，功能不白屏
+      n.classList.add('mermaid-fallback');
+      n.innerHTML = '<pre><code>' + n.innerHTML + '</code></pre>';
+      mermaidSvgCache.set(n.dataset.mmd, 'FALLBACK<pre><code>' + n.innerHTML + '</code></pre>');
+      continue;
+    }
+    if (!mermaidInited && !mermaidInitTried) {
+      mermaidInitTried = true;
+      try { window.mermaid.initialize({ startOnLoad: false, theme: 'default', securityLevel: 'strict' }); mermaidInited = true; } catch { }
+    }
+    if (!mermaidInited) continue;
+    const id = 'mmd-' + n.dataset.mmd + '-' + Math.random().toString(36).slice(2, 6);
+    window.mermaid.render(id, code).then(({ svg }) => {
+      mermaidSvgCache.set(n.dataset.mmd, svg);
+      n.innerHTML = svg;
+      n.classList.add('mermaid-done');
+    }).catch(() => {
+      const fb = '<pre><code>' + n.innerHTML + '</code></pre><div class="mermaid-err">' + t('图表语法有误，已回退为源码显示') + '</div>';
+      mermaidSvgCache.set(n.dataset.mmd, 'FALLBACK' + fb);
+      n.innerHTML = fb;
+      n.classList.add('mermaid-fallback');
+    });
+  }
+}
+
 export function mountChat(el, opts) {
   let sessions = [];
   let currentSession = null;
@@ -452,6 +490,7 @@ export function mountChat(el, opts) {
     bindErrorEvents();
     bindMediaDynamic();
     bindReplayEvents(); // P1-6：回放按钮事件
+    renderMermaidCharts(); // A（2026-12-08）：历史消息里的 mermaid 图表块渲染成图
     scrollBottom();
   }
 
@@ -643,10 +682,17 @@ export function mountChat(el, opts) {
       return '<code>' + code.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])) + '</code>';
     });
 
-    // 13. 代码块恢复
+    // 13. 代码块恢复（2026-12-08 A：lang=mermaid 的块渲染成图表容器，渲染失败回退显示源码）
     tmp = tmp.replace(/\x00CODEBLOCK(\d+)\x00/g, (_, n) => {
       const b = codeBlocks[+n];
       if (!b) return '';
+      if (/^mermaid$/i.test(b.lang || '')) {
+        // djb2 哈希做渲染缓存键：流式期间 innerHTML 反复重建，同一图不重复渲染
+        let h = 5381; const src = b.code;
+        for (let i = 0; i < src.length; i++) h = ((h * 33) ^ src.charCodeAt(i)) >>> 0;
+        const escaped = src.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        return `<div class="mermaid-box"><div class="mermaid-canvas" data-mmd="${h}">${escaped}</div><details class="mermaid-src"><summary>${t('查看 Mermaid 源码')}</summary><pre><code>${escaped}</code></pre></details></div>`;
+      }
       const lang = b.lang ? `<span class="code-lang">${b.lang}</span>` : '';
       const escaped = b.code.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
       return `<pre><code>${lang}${escaped}</code></pre>`;
@@ -897,7 +943,7 @@ export function mountChat(el, opts) {
         botMsg.content += text;
         const bs = $('#chatInner').querySelectorAll('.m-bubble');
         const live = bs[bs.length - 1];
-        if (live) live.innerHTML = renderMarkdown(botMsg.content);
+        if (live) { live.innerHTML = renderMarkdown(botMsg.content); renderMermaidCharts(live); } // A：流式中已完成的 mermaid 块即时渲染（hash 缓存命中瞬时恢复）
         scrollBottom();
       },
       onDone(j) { botMsg.content = j.content; botMsg.id = j.mid; pendingCk = null; streaming = false; setSendBtnMode('send'); $('#chatStatus').textContent = ''; renderMessages(); },

@@ -761,3 +761,14 @@ html.embed .content { padding: 0 !important; }
 /* 头部安全状态标签 */
 .secure-badge { font-size:12px; color:#15803d; background:rgba(34,197,94,.12); border-radius:999px; padding:4px 10px; white-space:nowrap; }
 @media (max-width: 900px) { .scene-cards { grid-template-columns:repeat(2,1fr); } .quick-cap { font-size:12px; padding:5px 10px; } }
+/* ===== 2026-12-08 A：Mermaid 图表卡片（对话内流程图/架构图/时序图渲染） ===== */
+.mermaid-box { margin: 10px 0; border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden; }
+.mermaid-canvas { display: flex; justify-content: center; align-items: center; padding: 14px 10px; min-height: 36px; overflow-x: auto; }
+.mermaid-canvas svg { max-width: 100%; height: auto; }
+.mermaid-canvas pre { text-align: left; margin: 0; width: 100%; }
+.mermaid-canvas pre code { display: block; white-space: pre-wrap; word-break: break-all; }
+.mermaid-src { border-top: 1px dashed var(--border); font-size: 12px; }
+.mermaid-src summary { cursor: pointer; padding: 6px 12px; color: var(--text-3); user-select: none; }
+.mermaid-src summary:hover { color: var(--brand); }
+.mermaid-src pre { margin: 8px 12px 10px; }
+.mermaid-err { font-size: 11px; color: #dc2626; padding: 4px 12px 8px; }

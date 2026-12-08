@@ -96,6 +96,15 @@ async function runTask(task) {
   // task_runs 显式行归属租户（同 disableTask——非 1 租户的执行记录不可错挂租户 1）
   dal.runq('INSERT INTO task_runs (task_id,tenant_id,status,started_at,finished_at,output) VALUES (?,?,?,?,?,?)', [task.id, Number(task.tenant_id) || 1, status, started, finished, output]);
   dal.runq('UPDATE tasks SET last_run_at=?, last_result=? WHERE id=?', [finished, status, task.id]);
+  // D（2026-12-08 能力对标）：任务成功完成即推送站内通知（对齐「跑完发给你」——结果摘要直接进通知，
+  // 无需点进任务管理；失败/自动停用维持原有通知面不变。管理员建的历史任务 username='' 不推送）
+  if (status === 'success' && task.username) {
+    try {
+      const summary = String(output || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+      dal.runq('INSERT INTO notifications (username,title,content,type,link,is_read,created_at) VALUES (?,?,?,?,?,0,?)',
+        [task.username, '✅ 定时任务已完成', `任务「${task.name || task.id}」已跑完：${summary || '（无输出）'}`, 'task', '#/tasks', now()]);
+    } catch { /* 通知失败不影响任务执行 */ }
+  }
   // P5.31 配额记账：定时任务的 token 消耗记到任务归属者（此前不记任何人；管理员建的历史任务 username='' 不记）
   try {
     const tokens = usage?.totalTokens || 0;

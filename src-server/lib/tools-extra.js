@@ -603,6 +603,19 @@ const stock_quote = {
 
 /* =============== ⑥ export_word：Markdown → Word =============== */
 const DOCX = require('docx');
+/** C（2026-12-08 能力对标）：文档格式偏好归一化——对象/JSON字符串双兼容，全字段带默认值与钳制。
+ * 默认值与历史行为严格一致（不传 style 产出与之前逐字节同风格的文档，零回归）。 */
+function wordStyleOf(v) {
+  let o = v;
+  if (typeof o === 'string') { try { o = JSON.parse(o); } catch { o = null; } } // 模型偶发把 JSON 当字符串传（同 pptOutlineOf 先例）
+  if (!o || typeof o !== 'object') o = {};
+  const font = String(o.font || o.font_family || 'Microsoft YaHei').replace(/[^\w\u4e00-\u9fa5 -]/g, '').slice(0, 40) || 'Microsoft YaHei'; // 白名单清洗防 XML 注入：仅保留字母数字/中文/空格/连字符
+  const titleColor = /^#?[0-9A-Fa-f]{6}$/.test(String(o.title_color || o.titleColor || '')) ? String(o.title_color || o.titleColor).replace('#', '').toUpperCase() : '1F4E79';
+  const fontSize = Math.min(42, Math.max(18, Math.round((Number(o.font_size) || 10.5) * 2))); // 输入按 pt 号数语义（12=12号字）转 half-points；缺省 10.5pt=21 与历史一致
+  const lineHeight = Math.min(480, Math.max(240, Math.round(Number(o.line_height) * 240) || 300)); // 240=单倍，1.5倍=360
+  const firstIndent = Math.min(4, Math.max(0, Math.round(Number(o.first_indent) || 0))) * fontSize * 10; // 字符数→twips（1字符=1号字宽）
+  return { font, titleColor, fontSize, lineHeight, firstIndent };
+}
 function mdInlineRuns(text) {
   const runs = [];
   const re = /(\*\*([^*]+)\*\*)|(\*([^*]+)\*)|(`([^`]+)`)/g;
@@ -618,7 +631,8 @@ function mdInlineRuns(text) {
   if (last < t.length) runs.push(new DOCX.TextRun(t.slice(last)));
   return runs.length ? runs : [new DOCX.TextRun('')];
 }
-function mdToDocxChildren(md) {
+function mdToDocxChildren(md, st) {
+  st = st || { titleColor: '1F4E79', lineHeight: 300, firstIndent: 0 };
   const children = [];
   const lines = String(md || '').replace(/\r\n/g, '\n').split('\n');
   let inCode = false, codeBuf = [], tableBuf = [], listIdx = 0, prevWasList = false;
@@ -661,7 +675,7 @@ function mdToDocxChildren(md) {
       const cfg = HEAD_CFG[h[1].length];
       children.push(new DOCX.Paragraph({
         spacing: { before: cfg.before, after: cfg.after },
-        children: [new DOCX.TextRun({ text: h[2].replace(/\*\*/g, ''), bold: true, size: cfg.size, color: '1F4E79' })],
+        children: [new DOCX.TextRun({ text: h[2].replace(/\*\*/g, ''), bold: true, size: cfg.size, color: st.titleColor })], // C：标题色支持格式偏好（默认 1F4E79 与历史一致）
       }));
       prevWasList = false; continue;
     }
@@ -696,17 +710,19 @@ function mdToDocxChildren(md) {
       prevWasList = false; continue;
     }
     if (!line.trim()) { children.push(new DOCX.Paragraph({ text: '', spacing: { after: 80 } })); prevWasList = false; continue; }
-    children.push(new DOCX.Paragraph({ spacing: { after: 100, line: 300 }, children: mdInlineRuns(line) }));
+    // C（2026-12-08）：正文段应用格式偏好——行距与首行缩进（列表/引用/代码/表格不缩进，符合中文排版惯例）
+    children.push(new DOCX.Paragraph({ spacing: { after: 100, line: st.lineHeight }, indent: st.firstIndent ? { firstLine: st.firstIndent } : undefined, children: mdInlineRuns(line) }));
     prevWasList = false;
   }
   if (inCode && codeBuf.length) codeBuf.forEach(c => children.push(new DOCX.Paragraph({ shading: { type: DOCX.ShadingType.CLEAR, fill: 'F5F5F5' }, children: [new DOCX.TextRun({ text: c, font: 'Courier New', size: 18 })] })));
   flushTable();
   return children;
 }
-async function mdToWordFile(md, title) {
+async function mdToWordFile(md, title, st) {
+  st = st || { font: 'Microsoft YaHei', fontSize: 21 };
   const doc = new DOCX.Document({
-    styles: { default: { document: { run: { font: 'Microsoft YaHei', size: 21 } } } },
-    sections: [{ properties: {}, children: mdToDocxChildren(md) }],
+    styles: { default: { document: { run: { font: st.font, size: st.fontSize } } } }, // C：默认字体/字号支持格式偏好（不传时与历史一致）
+    sections: [{ properties: {}, children: mdToDocxChildren(md, st) }],
   });
   const buf = await DOCX.Packer.toBuffer(doc);
   storage.ensureDir('exports');
@@ -725,6 +741,7 @@ const export_word = {
         properties: {
           title: { type: 'string', description: '文档标题（同时作为文件名）' },
           markdown: { type: 'string', description: '完整的 Markdown 文档内容' },
+          style: { type: 'object', description: '可选：文档格式偏好 {"font":"字体名","title_color":"标题色hex如B22222","font_size":正文字号pt数字如12,"line_height":行距倍数如1.5,"first_indent":首行缩进字符数如2}。用户在对话或长期记忆中交代过格式偏好（如「微软雅黑、砖红标题、12号字、1.5倍行距、首行缩进2字符」）时按偏好传入；不传用平台默认样式。' },
           save_to: { type: 'string', description: '可选：直接保存到用户本地电脑的目录（相对其主目录的路径，如 "Desktop" 保存到桌面、"Documents/报告" 保存到文稿/报告）。用户说「保存到桌面」「在桌面生成」时传此参数；不传则仅生成云端下载卡片。带此参数会写文件到用户电脑，需用户在确认卡上批准。' },
         },
         required: ['title', 'markdown'],
@@ -735,8 +752,9 @@ const export_word = {
     const title = String(args.title || '文档').replace(/[\\/:*?"<>|\[\]]+/g, '-').trim().slice(0, 40) || '文档';
     const md = String(args.markdown || args.content || '').trim(); // 兼容 content 别名：实测模型偶发误写参数名（2026-12-08 终验现场），schema 单字段没必要因命名拒请求
     if (!md) return '缺少 markdown 参数（文档内容为空）';
+    const st = wordStyleOf(args.style); // C（2026-12-08）：格式偏好归一化（默认值与历史行为一致，零回归）
     try {
-      const url = await mdToWordFile(md, title);
+      const url = await mdToWordFile(md, title, st);
       // save_to（2026-12-08 用户需求「直接在桌面生成 .docx」）：单步原子落地——云端生成后
       // 套调同模块的 local_exec（download op）把文件写到用户电脑。多步模型编排（先生成再
       // 下载）实测不可靠（模型常只走第一步就收工），故把落地收敛进工具内部，模型只调一次。
@@ -1629,4 +1647,4 @@ const create_task = {
   },
 };
 
-module.exports = { db_query, db_chart, web_search, web_fetch, stock_quote, export_word, export_excel, export_ppt, tts, doc_review, run_code, local_exec, create_task, sanitizeSelectSql, fileIdOf, assertPublicHttpUrl, fetchWithRedirectGuard, ipIsPrivate };
+module.exports = { db_query, db_chart, web_search, web_fetch, stock_quote, export_word, export_excel, export_ppt, tts, doc_review, run_code, local_exec, create_task, wordStyleOf, sanitizeSelectSql, fileIdOf, assertPublicHttpUrl, fetchWithRedirectGuard, ipIsPrivate };
