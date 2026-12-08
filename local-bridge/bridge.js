@@ -27,6 +27,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const http = require('http');
 const { execFile } = require('child_process');
 const crypto = require('crypto');
 
@@ -49,7 +50,7 @@ function loadConfig() {
 const CFG = loadConfig();
 
 // D2-3 桌面端升级通道：客户端版本号（随发布包递增；自动更新据此与平台发布清单比对）
-const BRIDGE_VERSION = '1.0.4'; // 1.0.4（2026-12-07 17:39 事故）：新增 delete op（废纸篓式可恢复删除）；1.0.3（2026-12-07）：macOS TCC 权限拒绝人话化；1.0.2（2026-12-07）：新增 rename op（重命名/移动，防覆盖防呆）
+const BRIDGE_VERSION = '1.0.5'; // 1.0.5（2026-12-08）：客户端化——内置状态面板服务（127.0.0.1 只读）+ Swift 原生窗口壳；1.0.4：delete op；1.0.3：TCC 拒绝人话化；1.0.2：rename op
 
 // ---------- 日志（追加写，轮转保护：>5MB 截断） ----------
 function log(...a) {
@@ -453,6 +454,96 @@ async function pairWithCode(code) {
   return { ok: false, msg: r.msg || '配对失败' };
 }
 
+// ---------- 状态面板（2026-12-08 客户端化）：本机回环 HTTP 只读面板 ----------
+// 用户需求：客户端要有真正的界面而不是隐形后台。设计约束：①纯观察无操作按钮（能力面
+// 全在平台确认卡管控，面板不放任何触发器）；②仅绑 127.0.0.1（本机进程可见，外网不可达）；
+// ③任务摘要脱敏（只留 op + 路径末段 + 成败），不落 token/凭据。端口 47331 可用
+// AGENT_PANEL_PORT 覆盖；端口占用不致命（面板挂了守护照常工作）。
+const PANEL_PORT = +(process.env.AGENT_PANEL_PORT || 47331);
+const recentTasks = []; // 环形缓冲：最近 50 条任务流水（面板与排障共用）
+let taskStats = { ok: 0, fail: 0 };
+const bootedAt = Date.now();
+function noteTask(op, params, ok) {
+  recentTasks.push({ t: new Date().toLocaleString('zh-CN', { hour12: false }), op, ok, brief: briefParams(params) });
+  if (recentTasks.length > 50) recentTasks.shift();
+  if (ok) taskStats.ok++; else taskStats.fail++;
+}
+function briefParams(params) { // 脱敏：只留路径/对象末段，完整参数仍在平台审计日志
+  try {
+    const p = typeof params === 'object' && params ? params : {};
+    const t = String(p.target || p.path || p.dest || p.app || p.window || p.cmd || p.text || '');
+    return t ? (path.basename(t) || t.slice(0, 24)) : '';
+  } catch { return ''; }
+}
+function panelStatus() {
+  return {
+    version: BRIDGE_VERSION,
+    device: CFG.device_name,
+    platform: CFG.platform_url,
+    paired: !!CFG.paired,
+    account: CFG.paired_user || '',
+    uptime_ms: Date.now() - bootedAt,
+    stats: taskStats,
+    recent: recentTasks,
+  };
+}
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function panelHTML(st) {
+  const rows = st.recent.slice().reverse().map(r =>
+    `<tr><td>${esc(r.t)}</td><td><b>${esc(r.op)}</b></td><td>${esc(r.brief)}</td><td class="${r.ok ? 'ok' : 'bad'}">${r.ok ? '✓ 成功' : '✗ 失败'}</td></tr>`).join('')
+    || '<tr><td colspan="4" class="dim">暂无任务——在平台对话里让 AI 操作这台电脑后，这里会显示执行记录</td></tr>';
+  const badge = st.paired
+    ? `<span class="badge ok">● 已配对</span>`
+    : `<span class="badge bad">○ 未配对</span>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><title>TeleAgent 助手</title><style>
+  :root{--brand:#5b6cff;--brand2:#8f5bff}
+  *{box-sizing:border-box;margin:0}
+  body{font-family:-apple-system,"PingFang SC",sans-serif;background:linear-gradient(135deg,#0f1220,#1a1030 60%,#241536);color:#e8eaf2;min-height:100vh;padding:28px}
+  .brandbar{display:flex;align-items:center;gap:12px;margin-bottom:22px}
+  .logo{width:44px;height:44px;border-radius:10px;background:linear-gradient(120deg,#4a7dff,#8f5bff);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:24px;color:#fff}
+  h1{font-size:19px;font-weight:700} .sub{color:#8b93b5;font-size:12.5px;margin-top:2px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:20px}
+  .card{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:14px 16px}
+  .k{color:#8b93b5;font-size:11.5px;margin-bottom:4px} .v{font-size:14px;font-weight:600}
+  .badge{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:99px;font-size:12.5px;font-weight:600}
+  .badge.ok{background:rgba(52,199,89,.15);color:#4cd964}.badge.bad{background:rgba(255,69,58,.15);color:#ff6b61}
+  table{width:100%;border-collapse:collapse;background:rgba(255,255,255,.04);border-radius:12px;overflow:hidden;font-size:13px}
+  th{color:#8b93b5;text-align:left;font-weight:600;padding:10px 14px;background:rgba(255,255,255,.05)}
+  td{padding:9px 14px;border-top:1px solid rgba(255,255,255,.06)} .ok{color:#4cd964}.bad{color:#ff6b61}.dim{color:#6b7395}
+  footer{margin-top:18px;display:flex;justify-content:space-between;align-items:center;color:#6b7395;font-size:12px}
+  a{color:#8fa4ff}
+  </style></head><body>
+  <div class="brandbar"><div class="logo">M</div><div><h1>TeleAgent 助手</h1><div class="sub">智能体平台 · 本机桥接客户端</div></div></div>
+  <div class="grid">
+  <div class="card"><div class="k">连接状态</div><div class="v">${badge}</div></div>
+  <div class="card"><div class="k">平台账号</div><div class="v">${esc(st.account) || '<span class="dim">—</span>'}</div></div>
+  <div class="card"><div class="k">本机设备</div><div class="v">${esc(st.device)}</div></div>
+  <div class="card"><div class="k">客户端版本</div><div class="v">v${esc(st.version)}</div></div>
+  <div class="card"><div class="k">任务统计</div><div class="v">成功 ${st.stats.ok} · 失败 ${st.stats.fail}</div></div>
+  <div class="card"><div class="k">平台地址</div><div class="v">${esc(st.platform)}</div></div>
+  </div>
+  <table><thead><tr><th>时间</th><th>操作</th><th>对象</th><th>结果</th></tr></thead><tbody>${rows}</tbody></table>
+  <footer><span>本面板为只读观察，所有操作均由平台对话发起并在确认卡批准后执行</span><a href="${esc(st.platform)}" target="_blank">打开平台网页 →</a></footer>
+  <script>setInterval(()=>fetch('/api/status.json').then(r=>r.json()).then(s=>{document.title='在线';location.reload()},1e4)</script>
+  </body></html>`;
+}
+function startPanel() {
+  try {
+    http.createServer((req, res) => {
+      if (req.method !== 'GET') { res.writeHead(405); return res.end(); }
+      if (req.url === '/api/status.json') {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        return res.end(JSON.stringify(panelStatus()));
+      }
+      if (req.url === '/' || req.url.startsWith('/?')) {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        return res.end(panelHTML(panelStatus()));
+      }
+      res.writeHead(404); res.end();
+    }).listen(PANEL_PORT, '127.0.0.1', () => log(`🖥 状态面板已就绪：http://127.0.0.1:${PANEL_PORT}（只读，仅本机可见）`));
+  } catch (e) { log(`⚠ 状态面板启动失败（不致命）：${e.message}`); }
+}
+
 // ---------- 主循环：拉任务 + 执行 + 回推 ----------
 // BugFix（2026-12-07）：macOS TCC 权限拒绝的人话化——桥进程对 ~/Desktop 等系统文件夹的
 // 访问授权丢失时（app 重建后 TCC 授权随代码身份失效，实测 rename/scandir 报裸 EPERM），
@@ -480,6 +571,7 @@ async function loop() {
       let result;
       try { result = { ok: true, ...(await runOp(task.op, task.params, { tier: task.tier })) }; }
       catch (e) { result = { ok: false, error: TCC_HUMANIZE(e) }; }
+      noteTask(task.op, task.params, result.ok); // 面板流水（脱敏）
       log(`✔ 任务 #${task.id} 完成 ok=${result.ok}`);
       for (let i = 0; i < 2; i++) { // 回推结果（失败重试一次）
         try {
@@ -499,6 +591,7 @@ async function loop() {
 
 function start() {
   log(`TeleAgent 本地桥启动：device=${CFG.device_name} platform=${CFG.platform_url} paired=${!!CFG.paired} version=${BRIDGE_VERSION}`);
+  startPanel(); // 客户端化（2026-12-08）：状态面板无条件启动（未配对也可见，便于引导排查）
   if (CFG.paired) {
     setInterval(loop, CFG.poll_interval);
     loop();

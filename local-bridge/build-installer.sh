@@ -36,38 +36,44 @@ chmod +x "$STAGE/Contents/MacOS/node"
 # ② bridge.js
 cp local-bridge/bridge.js "$STAGE/Contents/MacOS/bridge.js"
 
-# ③ 引导主程序：首启 → 安装 launchd → 弹配对码输入（osascript）→ 启动 daemon
+# ②½ Swift 原生窗口壳（2026-12-08 客户端化）：有 Xcode CLT 则编译——真窗口；
+# 无则跳过（launcher 回退浏览器面板模式，功能不残缺）。壳只做窗口（NSWindow+WKWebView），
+# 面板内容在 bridge.js 的 HTML 模板里——改界面无需重编译。
+if xcrun swiftc --version >/dev/null 2>&1; then
+  echo "==> 编译原生窗口壳（panel-shell）"
+  xcrun swiftc -O -o "$STAGE/Contents/MacOS/panel-shell" local-bridge/shell.swift \
+    || echo "!! 壳编译失败，安装包将回退浏览器面板模式"
+else
+  echo "!! 无 Xcode CLT，跳过壳编译（浏览器面板模式）"
+fi
+
+# ③ 引导主程序（v1.0.5 新架构：守护与本 app 解耦）
+#    守护本体安装到 ~/Library/Application Support/TeleAgentBridge/runtime/（node + bridge.js），
+#    launchd 指向 runtime——本 app 只是「客户端壳」：被删/移动不影响守护，任何位置打开都会自愈安装。
 cat > "$STAGE/Contents/MacOS/${APP_NAME}" << 'LAUNCHER'
 #!/bin/bash
-# TeleAgent 智能体平台助手 —— 主引导（菜单栏无窗应用）
+# TeleAgent 智能体平台助手 —— 客户端主引导（v1.0.5 新架构）
+# 双击/点 Dock：自愈式安装守护（runtime 解耦）→ 配对引导（首次）→ 打开原生窗口
 DIR="$(cd "$(dirname "$0")" && pwd)"
-NODE="$DIR/node"
-BRIDGE="$DIR/bridge.js"
+RT="$HOME/Library/Application Support/TeleAgentBridge/runtime"
+CONF_DIR="$HOME/Library/Application Support/TeleAgentBridge"
 PLIST="$HOME/Library/LaunchAgents/com.teleagent.bridge.plist"
 LOG="$HOME/Library/Logs/teleagent-bridge.log"
 
-# 平台地址（默认公网域名——2026-12-07 ICP 备案通过后正式上线；私有化部署可用 AP_PLATFORM_URL 覆盖）
+# 平台地址（默认公网域名；私有化部署可用 AP_PLATFORM_URL 覆盖）
 PLATFORM_URL="${AP_PLATFORM_URL:-https://metaforge.club}"
 
 notify() { osascript -e "display notification \"$1\" with title \"TeleAgent 智能体平台助手\"" 2>/dev/null || true; }
 
-# ---------- 已在 launchd 下运行 → 直接跑 bridge ----------
-if [[ "${AP_FROM_LAUNCHD:-}" == "1" ]]; then
-  exec "$NODE" "$BRIDGE"
-fi
-
 # ---------- App Translocation 防呆（2026-12-07 v1.0.2）：从 DMG 直接双击运行时，macOS
-# Gatekeeper 会把 app 挂到随机只读临时路径（/private/var/folders/.../AppTranslocation/...），
-# launchd 若指向该路径 → DMG 弹出/重启后守护失效（开机自启坏掉）。实测用户第一次安装
-# 大概率直接双击 DMG 里的 app。检测到即把 .app 完整复制到 /Applications 完成正规安装，
-# 引导用户从「应用程序」重新打开（此时代码路径固定，launchd 指向稳定位置）。 ----------
+# Gatekeeper 会把 app 挂到随机只读临时路径——检测到即把 .app 完整复制到 /Applications
+# 完成正规安装，引导用户从「应用程序」重新打开。 ----------
 case "$DIR" in
   */AppTranslocation/*)
     APP_ROOT="$(cd "$DIR/../.." && pwd)"
     DEST="/Applications/$(basename "$APP_ROOT")"
     rm -rf "$DEST" 2>/dev/null || true
     if cp -R "$APP_ROOT" "$DEST" 2>/dev/null; then
-      # 去隔离属性：复制品保留 quarantine 会导致每次移动位置都要「右键→打开」重复授权
       xattr -dr com.apple.quarantine "$DEST" 2>/dev/null || true
       osascript -e "display dialog \"检测到你是从安装镜像里直接运行的 📦
 
@@ -83,35 +89,20 @@ case "$DIR" in
     ;;
 esac
 
-# ---------- 手动打开（Finder 双击）→ 引导流程 ----------
-# 1) 安装/刷新 launchd（开机自启 + 崩溃自动拉起）
-mkdir -p "$HOME/Library/LaunchAgents"
-cat > "$PLIST" << PL
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>Label</key><string>com.teleagent.bridge</string>
-  <key>ProgramArguments</key>
-  <array>
-    <string>$(builtin cd "$DIR" && pwd)/node</string>
-    <string>$(builtin cd "$DIR" && pwd)/bridge.js</string>
-  </array>
-  <key>EnvironmentVariables</key>
-  <dict>
-    <key>AP_FROM_LAUNCHD</key><string>1</string>
-    <key>AP_PLATFORM_URL</key><string>$PLATFORM_URL</string>
-  </dict>
-  <key>RunAtLoad</key><true/>
-  <key>KeepAlive</key><true/>
-  <key>StandardOutPath</key><string>$LOG</string>
-  <key>StandardErrorPath</key><string>$LOG</string>
-</dict>
-</plist>
-PL
+# ---------- ① 守护自愈安装：runtime 缺文件则从本 app 内补齐（app 移动/重装后依然可自愈） ----------
+mkdir -p "$RT"
+for f in node bridge.js; do
+  if [ ! -s "$RT/$f" ]; then
+    cp "$DIR/$f" "$RT/$f" 2>/dev/null && chmod +x "$RT/node" 2>/dev/null
+  fi
+done
+if [ ! -x "$RT/node" ] || [ ! -f "$RT/bridge.js" ]; then
+  osascript -e 'display dialog "守护安装失败：请重新下载安装包" with title "TeleAgent 助手" buttons {"好"} default button 1 with icon stop' 2>/dev/null
+  exit 1
+fi
+NODE="$RT/node"; BRIDGE="$RT/bridge.js"
 
-# 2) 写入桥配置：无条件写入（不只非默认时）——launchd 环境变量只对 daemon 生效，
-#    --pair/--status 等手动调用读的是 config.json；不写会出现「daemon 连对了、配对弹窗连 localhost」的分裂
+# ---------- ② 写入桥配置（无条件：--pair/--status 等手动调用读的是 config.json） ----------
 "$NODE" -e "
   const fs=require('fs'),os=require('os'),path=require('path');
   const f=path.join(os.homedir(),'Library','Application Support','TeleAgentBridge','config.json');
@@ -121,20 +112,44 @@ PL
   fs.writeFileSync(f,JSON.stringify(c,null,2));
 " 2>/dev/null || true
 
-launchctl unload "$PLIST" 2>/dev/null || true
-launchctl load "$PLIST" 2>/dev/null || true
+# ---------- ③ launchd 注册：仅当 plist 未指向 runtime 时重写+重载（避免每次开窗重启守护） ----------
+NEED_REG=0
+if [ ! -f "$PLIST" ] || ! grep -q "$RT/node" "$PLIST" 2>/dev/null; then
+  NEED_REG=1
+  mkdir -p "$HOME/Library/LaunchAgents"
+  cat > "$PLIST" << PL
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.teleagent.bridge</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>$RT/node</string>
+    <string>$RT/bridge.js</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>AP_PLATFORM_URL</key><string>$PLATFORM_URL</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>$LOG</string>
+  <key>StandardErrorPath</key><string>$LOG</string>
+</dict>
+</plist>
+PL
+fi
+if [ "$NEED_REG" = "1" ]; then
+  launchctl unload "$PLIST" 2>/dev/null || true
+  launchctl load "$PLIST" 2>/dev/null || true
+fi
 
-# 3) 配对状态检查；未配对 → 弹配对码输入引导
+# ---------- ④ 配对引导（首次） ----------
 sleep 1
 STATUS="$("$NODE" "$BRIDGE" --status 2>/dev/null | head -c 400 || echo '{}')"
 if echo "$STATUS" | grep -q '"paired": *true'; then
-  notify "已配对并运行中 ✅（开机自启已安装）"
-  osascript -e 'display dialog "TeleAgent 智能体平台助手已运行 ✅
-
-后台守护已启动（开机自启）。
-AI 现在可以在您确认后操作这台电脑。
-
-如需卸载：回到安装 DMG，双击「卸载.command」" buttons {"好"} default button 1 with icon note' 2>/dev/null || true
+  notify "已配对并运行中 ✅"
 else
   CODE="$(osascript -e 'display dialog "首次使用请输入网页端「我的设备」页生成的 6 位配对码：
 
@@ -142,7 +157,6 @@ else
   if [[ -n "$CODE" ]] && [[ "$CODE" =~ ^[0-9]{6}$ ]]; then
     RESULT="$("$NODE" "$BRIDGE" --pair "$CODE" 2>&1 | head -1)"
     notify "$RESULT"
-    # 配对后重启 launchd 任务进入轮询主循环
     launchctl unload "$PLIST" 2>/dev/null || true
     launchctl load "$PLIST" 2>/dev/null || true
     osascript -e "display dialog \"$RESULT
@@ -153,24 +167,31 @@ else
     notify "未完成配对。守护已后台运行，可稍后在网页生成配对码后重新打开本应用配对。"
   fi
 fi
+
+# ---------- ⑤ 打开客户端窗口：原生壳优先；无壳回退浏览器面板 ----------
+# 壳关窗不退出（驻留 Dock），Cmd+Q 退壳不影响守护与 AI 操控
+if [[ -x "$DIR/panel-shell" ]]; then
+  exec "$DIR/panel-shell"
+else
+  open "http://127.0.0.1:47331/"
+  exit 0
+fi
 LAUNCHER
 chmod +x "$STAGE/Contents/MacOS/${APP_NAME}"
 
 # ④ 卸载脚本（DMG 根目录也放一份，双击即卸）
 cat > "$STAGE/Contents/MacOS/uninstall.command" << 'UNINSTALL'
 #!/bin/bash
-DIR="$(cd "$(dirname "$0")" && pwd)"
 PLIST="$HOME/Library/LaunchAgents/com.teleagent.bridge.plist"
 launchctl unload "$PLIST" 2>/dev/null || true
 rm -f "$PLIST"
-echo "已停止并移除开机自启。"
-echo "如需彻底删除，把本 .app 拖入废纸篓即可（配置在 ~/Library/Application Support/TeleAgentBridge）。"
-echo "（窗口可关闭）"
+echo "已停止守护并移除开机自启。"
+echo "如需彻底清理，可再删除 ~/Library/Application Support/TeleAgentBridge（配置/备份/运行时）。"
 read -r -p "按回车关闭…" _
 UNINSTALL
 chmod +x "$STAGE/Contents/MacOS/uninstall.command"
 
-# ⑤ Info.plist（LSUIElement=1：菜单栏型后台应用，不占 Dock）
+# ⑤ Info.plist（2026-12-08 客户端化：去 LSUIElement——标准 GUI 应用，Dock 图标常驻、可点开主窗口）
 cat > "$STAGE/Contents/Info.plist" << PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -183,9 +204,12 @@ cat > "$STAGE/Contents/Info.plist" << PLIST
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${APP_VERSION}</string>
   <key>CFBundleVersion</key><string>$(echo "$APP_VERSION" | tr -d '.')</string>
-  <key>LSUIElement</key><true/>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
   <key>NSAppleEventsUsageDescription</key><string>用于配对引导的系统对话框与通知</string>
+  <key>NSAppTransportSecurity</key>
+  <dict>
+    <key>NSAllowsLocalNetworking</key><true/>
+  </dict>
 </dict>
 </plist>
 PLIST
@@ -222,14 +246,24 @@ TeleAgent 智能体平台助手 —— 安装说明（macOS）
      把 6 位数字填进弹窗即可完成配对
 
 【安装后】
-  · 助手在后台常驻（菜单栏型应用，不占 Dock），开机自启，断网自动重连
-  · 在平台对话里对 AI 说：「帮我在桌面建个文件夹」「打开备忘录」等即可体验本地操控
-  · 每次执行前都会在对话中弹出确认卡，批准后才真正执行
+  · 这是一个真正的客户端应用：有 Dock 图标、点开有主窗口（连接状态/任务记录一目了然）
+  · 打开后窗口可关闭驻留（点 Dock 图标随时再打开）；后台守护开机自启、断网自动重连
+  · 在平台对话里对 AI 说：「帮我在桌面建个文件夹」「改名/移动/删除文件」「打开备忘录」等
+  · 每次执行前都会在对话中弹出确认卡，批准后才真正执行；删除默认进废纸篓可恢复
+
+【客户端主窗口】
+  显示连接状态、平台账号、本机设备、客户端版本、任务统计与最近执行记录。
+  窗口为纯只读观察——所有操作都由你在平台对话中发起并确认，界面里没有操作按钮。
 
 【安全边界】
-  白名单操作仅四类：创建文件夹 / 列目录 / 打开应用 / 系统通知。
-  无任意命令执行；路径限制在你的用户主目录内；全部动作记录在
-  ~/Library/Logs/teleagent-bridge.log 可审计。
+  白名单 21 种操作（文件创建/改名/删除/读改、窗口、通知、截图等，删除可从废纸篓恢复；
+  键鼠/终端/脚本须「全权档」手动开启）。无任意命令执行；路径限制在你的用户主目录内；
+  全部动作记录在平台审计日志与 ~/Library/Logs/teleagent-bridge.log，可审计。
+
+【架构说明】
+  守护进程（AI 操控电脑的本体）安装在
+  ~/Library/Application Support/TeleAgentBridge/runtime/，开机自起；
+  本 .app 是它的客户端壳——删掉壳不影响 AI 操控，重装壳会自动恢复一切。
 
 【卸载】
   双击本 DMG 里的「卸载.command」（停止后台服务并移除自启），
