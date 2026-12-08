@@ -89,7 +89,8 @@ const adminNav = [
 
 function renderNav(list, currentPath) {
   const u = getUser() || {};
-  return list.filter(n => !n.pa || u.platform_admin).map(n => `<a class="nav-item ${currentPath.startsWith(n.href.slice(1)) ? 'active' : ''}" href="${n.href}"><i class="ic">${n.ic}</i>${t(n.label)}</a>`).join('');
+  // nav-txt 包装：折叠态（64px 图标栏）下仅隐藏文字保留图标，title 兼作折叠态 tooltip
+  return list.filter(n => !n.pa || u.platform_admin).map(n => `<a class="nav-item ${currentPath.startsWith(n.href.slice(1)) ? 'active' : ''}" href="${n.href}" title="${t(n.label)}"><i class="ic">${n.ic}</i><span class="nav-txt">${t(n.label)}</span></a>`).join('');
 }
 
 /** 语言切换按钮（顶栏与对话页侧栏共用） */
@@ -101,6 +102,48 @@ function mountPrefToggles() {
   if (lb) lb.onclick = () => { setLang(getLang() === 'en' ? 'zh' : 'en'); location.reload(); };
 }
 
+/* ---------------- B·侧边栏收起（2026-12-08 对齐 TeleAgent 客户端壳） ---------------- */
+/** 折叠态读取：localStorage 记忆（front/admin/chat 三布局统一）；隐私模式等异常场景按展开处理 */
+function isSidebarFolded() {
+  try { return localStorage.getItem('ap_sidebar_folded') === '1'; } catch { return false; }
+}
+
+/** 侧栏头部（logo + 折叠按钮）：折叠态直接写进初始 HTML——避免每次路由切换先闪一帧宽栏再收起 */
+function sideHeadHTML(folded) {
+  const label = t(folded ? '展开侧边栏' : '收起侧边栏');
+  return `<div class="side-head">
+    <a class="logo" href="#/home" title="${t('MetaForge')}"><span class="mark">M</span><span class="logo-txt">${t('MetaForge')}</span></a>
+    <button class="side-fold-btn" id="sideFoldBtn" title="${label}" aria-label="${label}">${folded ? '⟩' : '⟨'}</button>
+  </div>`;
+}
+
+/** 折叠按钮事件：切换 collapsed 类 + 持久化；移动端抽屉不受影响（按钮 CSS 隐藏） */
+function mountSideFold() {
+  const btn = document.getElementById('sideFoldBtn');
+  const sb = document.getElementById('mainSidebar');
+  if (!btn || !sb) return;
+  btn.onclick = () => {
+    const fold = !sb.classList.contains('collapsed');
+    sb.classList.toggle('collapsed', fold);
+    try { localStorage.setItem('ap_sidebar_folded', fold ? '1' : '0'); } catch { }
+    btn.textContent = fold ? '⟩' : '⟨';
+    const label = t(fold ? '展开侧边栏' : '收起侧边栏');
+    btn.title = label; btn.setAttribute('aria-label', label);
+  };
+}
+
+/* ---------------- A·桌面端窗口形态（2026-12-08 对齐 TeleAgent 桌面客户端） ----------------
+ * PWA window-controls-overlay：安装为桌面应用后系统窗口按钮浮于应用右上，
+ * 壳层用 env(titlebar-area-*) 预留标题条（CSS 侧）；本元素提供左上角 App 名。 */
+function mountWcoTitle() {
+  if (document.getElementById('wcoTitle')) return;
+  const el = document.createElement('div');
+  el.id = 'wcoTitle';
+  el.className = 'wco-title';
+  el.textContent = t('MetaForge');
+  document.body.appendChild(el);
+}
+
 function layoutShell(kind, currentPath, title, contentHTML) {
   // P5.23 企业嵌入模式：URL 带 ?embed=1 时只出内容区（隐藏侧栏/顶栏），供 IM/iframe/门户嵌入
   if (isEmbedMode()) {
@@ -108,20 +151,21 @@ function layoutShell(kind, currentPath, title, contentHTML) {
   }
   const user = getUser() || {};
   const isAdmin = user.role === 'admin';
+  const folded = isSidebarFolded(); // B·侧边栏收起：折叠态进初始 HTML 防闪帧
   if (kind === 'chat') {
     // 对话页：极简顶栏 + 全高内容；移动端加悬浮按钮唤出会话抽屉
     return `
     <div class="layout">
       <div class="sidebar-mask" id="sidebarMask"></div>
-      <aside class="sidebar" id="mainSidebar">
-        <a class="logo" href="#/home"><span class="mark">M</span>${t('MetaForge')}</a>
+      <aside class="sidebar ${folded ? 'collapsed' : ''}" id="mainSidebar">
+        ${sideHeadHTML(folded)}
         <nav class="nav-group">${renderNav(frontNav, currentPath)}</nav>
         <div class="foot">
           <div style="display:flex;gap:6px;padding:0 4px 8px">${prefToggleHTML()}</div>
-          <a class="nav-item" id="bellChat" href="javascript:;"><i class="ic">🔔</i>${t('通知')}<span id="bellChatDot" style="display:none;color:#ef4444"> ●</span></a>
-          <a class="nav-item" id="feedbackChat" href="javascript:;"><i class="ic">💬</i>${t('意见反馈')}</a>
-          <a class="nav-item" id="pwdChat" href="javascript:;"><i class="ic">🔑</i>${t('修改密码')}</a>
-          ${isAdmin ? `<a class="nav-item" href="#/admin/dashboard"><i class="ic">⚙️</i>${t('进入后台')}</a>` : ''}
+          <a class="nav-item" id="bellChat" href="javascript:;" title="${t('通知')}"><i class="ic">🔔</i><span class="nav-txt">${t('通知')}</span><span id="bellChatDot" style="display:none;color:#ef4444"> ●</span></a>
+          <a class="nav-item" id="feedbackChat" href="javascript:;" title="${t('意见反馈')}"><i class="ic">💬</i><span class="nav-txt">${t('意见反馈')}</span></a>
+          <a class="nav-item" id="pwdChat" href="javascript:;" title="${t('修改密码')}"><i class="ic">🔑</i><span class="nav-txt">${t('修改密码')}</span></a>
+          ${isAdmin ? `<a class="nav-item" href="#/admin/dashboard" title="${t('进入后台')}"><i class="ic">⚙️</i><span class="nav-txt">${t('进入后台')}</span></a>` : ''}
           <a class="icp-link" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">蜀ICP备2026078072号-1</a>
         </div>
       </aside>
@@ -133,15 +177,15 @@ function layoutShell(kind, currentPath, title, contentHTML) {
   return `
   <div class="layout">
     <div class="sidebar-mask" id="sidebarMask"></div>
-    <aside class="sidebar" id="mainSidebar">
-      <a class="logo" href="#/home"><span class="mark">M</span>${t('MetaForge')}</a>
+    <aside class="sidebar ${folded ? 'collapsed' : ''}" id="mainSidebar">
+      ${sideHeadHTML(folded)}
       <nav class="nav-group">
         <div class="nav-title">${kind === 'admin' ? t('管理后台') : t('工作台')}</div>
         ${renderNav(navs, currentPath)}
       </nav>
       <div class="foot">
-        <a class="nav-item" id="bellSide" href="javascript:;"><i class="ic">🔔</i>${t('通知')}<span id="bellSideDot" style="display:none;color:#ef4444"> ●</span></a>
-        ${kind === 'admin' ? `<a class="nav-item" href="#/home"><i class="ic">↩️</i>${t('返回前台')}</a>` : `<a class="nav-item" id="feedbackSide" href="javascript:;"><i class="ic">💬</i>${t('意见反馈')}</a>${isAdmin ? `<a class="nav-item" href="#/admin/dashboard"><i class="ic">⚙️</i>${t('进入后台')}</a>` : ''}`}
+        <a class="nav-item" id="bellSide" href="javascript:;" title="${t('通知')}"><i class="ic">🔔</i><span class="nav-txt">${t('通知')}</span><span id="bellSideDot" style="display:none;color:#ef4444"> ●</span></a>
+        ${kind === 'admin' ? `<a class="nav-item" href="#/home" title="${t('返回前台')}"><i class="ic">↩️</i><span class="nav-txt">${t('返回前台')}</span></a>` : `<a class="nav-item" id="feedbackSide" href="javascript:;" title="${t('意见反馈')}"><i class="ic">💬</i><span class="nav-txt">${t('意见反馈')}</span></a>${isAdmin ? `<a class="nav-item" href="#/admin/dashboard" title="${t('进入后台')}"><i class="ic">⚙️</i><span class="nav-txt">${t('进入后台')}</span></a>` : ''}`}
         <a class="icp-link" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">蜀ICP备2026078072号-1</a>
       </div>
     </aside>
@@ -206,6 +250,8 @@ function mountOfflineBar() {
     try { sessionStorage.setItem('ap_embed', '1'); } catch { } // hash 路由切页后仍保持嵌入
     const sk = document.querySelector('.skip-link'); if (sk) sk.remove();  // 嵌入态不需要跳转链接
     document.documentElement.classList.add('embed');
+  } else {
+    mountWcoTitle(); // A·桌面端窗口形态：WCO 标题条（仅安装后的桌面应用显示，CSS 控制）
   }
   mountOfflineBar();
 })();
@@ -290,6 +336,8 @@ async function route() {  const hash = location.hash || '#/home';
     }
     // 移动端汉堡菜单：页面渲染后挂载（chat 布局的 .chat-side 此时才存在）
     mountMobileMenu();
+    // B·侧边栏收起：桌面端折叠按钮（每次壳层重渲后重挂，onclick 覆盖式绑定无泄漏）
+    mountSideFold();
     if (!location.hash.startsWith('#/login') && !location.hash.startsWith('#/chat')) {
       mountSpaceSelector();
     }

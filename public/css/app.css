@@ -64,6 +64,33 @@ button { font-family: inherit; }
 .nav-item.active .ic { filter: brightness(1) saturate(1); }
 .sidebar .foot { padding: 12px; border-top: 1px solid rgba(255,255,255,.06); }
 
+/* ---------- B·侧边栏收起（2026-12-08 对齐 TeleAgent 客户端壳）：折叠为 64px 图标栏 ---------- */
+.side-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 22px 16px 16px; }
+.side-head .logo { padding: 0; flex: 1; min-width: 0; }
+.side-fold-btn { flex: none; width: 26px; height: 26px; border-radius: 8px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); color: var(--sidebar-text); font-size: 13px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: all .15s; }
+.side-fold-btn:hover { background: rgba(255,255,255,.12); color: #fff; }
+.sidebar { transition: width .18s ease; }
+.sidebar.collapsed { width: 64px; }
+.sidebar.collapsed .side-head { flex-direction: column; justify-content: center; gap: 10px; padding: 18px 0 10px; }
+.sidebar.collapsed .side-head .logo { flex: none; justify-content: center; }
+.sidebar.collapsed .logo-txt, .sidebar.collapsed .nav-txt, .sidebar.collapsed .nav-title, .sidebar.collapsed .icp-link { display: none; }
+/* 折叠态导航纯图标居中；行内小元素（通知红点等）隐藏防溢出 64px 栏宽 */
+.sidebar.collapsed .nav-item { justify-content: center; gap: 0; padding: 11px 0; }
+.sidebar.collapsed .nav-item .ic { width: auto; }
+.sidebar.collapsed .nav-item > span:not(.nav-txt) { display: none; }
+.sidebar.collapsed .foot { padding: 12px 6px; }
+.sidebar.collapsed .foot > div { justify-content: center; padding: 0 0 8px; }
+
+/* ---------- A·桌面端窗口形态（2026-12-08 对齐 TeleAgent 桌面客户端）：PWA window-controls-overlay ----------
+ * 安装为桌面应用（Chrome/Edge）后系统窗口按钮（—□×）浮于应用右上：壳层用 env(titlebar-area-*)
+ * 预留标题条高度，避免顶栏控件被窗口按钮遮挡；标题条 pointer-events:none——非交互区域天然可拖拽移窗。
+ * media query 仅 WCO 显示模式命中，普通浏览器/移动端/嵌入模式零影响。 */
+.wco-title { display: none; position: fixed; top: 0; left: 0; width: env(titlebar-area-width, 100%); height: env(titlebar-area-height, 34px); align-items: center; padding: 0 14px; font-size: 12px; font-weight: 600; letter-spacing: .3px; color: var(--text-2); pointer-events: none; user-select: none; z-index: 210; }
+@media (display-mode: window-controls-overlay) {
+  html:not(.embed) .layout { padding-top: env(titlebar-area-height, 34px); }
+  html:not(.embed) .wco-title { display: flex; }
+}
+
 /* 顶栏 - 纯白清透 */
 .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .topbar { height: 48px; background: var(--card); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 24px; flex-shrink: 0; }
@@ -214,6 +241,13 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .sess-item.active { background: var(--brand-light); color: var(--brand-dark); }
 .sess-item .del { visibility: hidden; color: var(--text-3); }
 .sess-item:hover .del { visibility: visible; }
+/* ---------- C·任务分组折叠（2026-12-08 对齐 TeleAgent）：会话按时间分组 + 组头折叠 ---------- */
+.sess-group-head { display: flex; align-items: center; gap: 5px; padding: 12px 10px 5px; font-size: 11.5px; color: var(--text-3); cursor: pointer; user-select: none; letter-spacing: .3px; }
+.sess-group-head:hover { color: var(--text-2); }
+.sess-group-head .gh-arrow { font-style: normal; font-size: 10px; width: 12px; text-align: center; transition: transform .15s; }
+.sess-group-head.folded .gh-arrow { transform: rotate(-90deg); }
+.sess-group-head .gh-count { margin-left: auto; font-size: 10.5px; color: var(--text-4, #c0c4cc); font-variant-numeric: tabular-nums; }
+.sess-group-items.folded { display: none; }
 .chat-main { flex: 1; display: flex; flex-direction: column; min-width: 0; background: var(--bg); }
 .chat-scroll { flex: 1; overflow-y: auto; padding: 24px 0; }
 /* 内容列宽自适应（超宽屏优化）：随对话区宽度拉伸，单侧留白封顶；
@@ -435,6 +469,18 @@ mark.hl { background: rgba(59, 130, 246, .18); color: inherit; border-radius: 3p
   .modal { width: 96vw; max-width: 96vw; max-height: 92vh; }
   /* 移动端隐藏悬浮帮助按钮的底部偏移适配（避开更高输入区） */
   #chatHelpBtn { bottom: 150px !important; right: 12px !important; }
+  /* B·侧边栏收起（中和）：桌面记忆的折叠态不适用于移动端抽屉——按钮隐藏、抽屉恒为完整形态。
+     注：display:initial 是 inline（spec 初值），故按元素类型显式还原，避免 nav-title 等 div 被压成行内 */
+  .side-fold-btn { display: none; }
+  .sidebar.collapsed { width: 216px; }
+  .sidebar.collapsed .side-head { flex-direction: row; justify-content: space-between; padding: 24px 18px 20px; }
+  .sidebar.collapsed .side-head .logo { flex: 1; }
+  .sidebar.collapsed .logo-txt, .sidebar.collapsed .nav-txt, .sidebar.collapsed .nav-item > span:not(.nav-txt), .sidebar.collapsed .icp-link { display: inline; }
+  .sidebar.collapsed .nav-title { display: block; }
+  .sidebar.collapsed .nav-item { justify-content: flex-start; gap: 10px; padding: 11px 12px; }
+  .sidebar.collapsed .nav-item .ic { width: 18px; }
+  .sidebar.collapsed .foot { padding: 12px; }
+  .sidebar.collapsed .foot > div { justify-content: flex-start; padding: 0 4px 8px; }
 }
 
 /* ---------- P3：技能栏 / 视频卡片 / PPT卡片（2026-10-10） ---------- */

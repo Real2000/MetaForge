@@ -1413,6 +1413,34 @@ function t(name, fn) {
     // D：任务完成通知
     assert.ok(schedSrc.includes('定时任务已完成'), '任务成功完成应推送站内通知（对齐「跑完发给你」）');
   });
+  // ===== 2026-12-08 客户端壳对齐 TeleAgent 三件套：侧边栏收起 / 会话任务分组折叠 / PWA 桌面窗口形态（WCO） =====
+  await t('客户端壳对齐：侧边栏收起/会话分组折叠/桌面窗口形态（源码锚）', () => {
+    const appjs = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'app.js'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'css', 'app.css'), 'utf8');
+    const cc = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'chat-component.js'), 'utf8');
+    const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'public', 'manifest.json'), 'utf8'));
+    const i18n = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'i18n.js'), 'utf8');
+    const sw = fs.readFileSync(path.join(__dirname, '..', 'public', 'sw.js'), 'utf8');
+    // B·侧边栏收起：折叠按钮 + 64px 图标栏 + localStorage 记忆 + 初始 HTML 防闪帧 + 移动端中和
+    assert.ok(appjs.includes('side-fold-btn') && appjs.includes("localStorage.setItem('ap_sidebar_folded'"), '侧栏折叠按钮与记忆持久化应在位');
+    assert.ok(appjs.includes('isSidebarFolded') && appjs.includes('sideHeadHTML'), '折叠态应进初始 HTML（防路由切换闪帧）');
+    assert.ok(css.includes('.sidebar.collapsed { width: 64px; }'), '折叠态应为 64px 图标栏');
+    assert.ok(css.includes('.side-fold-btn { display: none; }'), '移动端抽屉应中和折叠态（折叠按钮隐藏）');
+    assert.ok(appjs.includes('nav-txt'), '导航文字应有 nav-txt 包装（折叠态隐藏文字保留图标）');
+    // C·任务分组折叠：时间分组 + 组头折叠（箭头+计数）+ localStorage 记忆 + 搜索平铺
+    assert.ok(cc.includes('SESS_GROUPS') && cc.includes('sessGroupKeyOf'), '会话时间分组逻辑应在位');
+    assert.ok(cc.includes('sess-group-head') && cc.includes('gh-count'), '分组组头（箭头+计数）应渲染');
+    assert.ok(cc.includes("localStorage.getItem('ap_sess_folded'"), '分组折叠态应持久化（跨刷新保持）');
+    assert.ok(cc.includes('if (kw) { // 搜索：平铺命中结果'), '搜索命中时应平铺展示（不分组）');
+    // A·桌面端窗口形态：manifest WCO 优先 + 壳层预留标题条（env titlebar-area）+ 左上 App 名
+    assert.ok(Array.isArray(manifest.display_override) && manifest.display_override[0] === 'window-controls-overlay', 'manifest 应 WCO 优先、standalone 兜底');
+    assert.ok(css.includes('display-mode: window-controls-overlay') && css.includes('env(titlebar-area-height'), 'WCO 模式应预留标题条（防窗口按钮遮挡顶栏）');
+    assert.ok(appjs.includes('mountWcoTitle') && css.includes('.wco-title'), 'WCO 标题条应挂载（仅安装后的桌面应用显示）');
+    // i18n：新增词条中英双语对照
+    assert.ok(i18n.includes("'收起侧边栏': 'Collapse sidebar'") && i18n.includes("'近 7 天': 'Last 7 Days'"), '新增词条应有英文对照');
+    // sw 缓存版本必须 bump（静态变更必须失效旧缓存）
+    assert.ok(sw.includes('m5-v13'), 'sw.js 应 bump 到 m5-v13');
+  });
   // 2026-12-08 生产实锤：upsertCheckpoint 的 created_at 占位符缺参数（7列6槽只传5参）——
   // PG 生产 INSERT 报错被 ckSave 静默吞掉，P1-6 断网续跑与「会话运行中」判定双双失效；
   // 本地 SQLite 宽容绑定全绿，单测测不出。datetime('now') 本身是方言层合法构造

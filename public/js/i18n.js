@@ -13,6 +13,9 @@ const EN = {
   // ---------- 框架 / 导航 ----------
   'MetaForge': 'MetaForge',
   '工作台': 'Workspace',
+  // B·侧边栏收起（2026-12-08 对齐 TeleAgent 客户端壳）
+  '收起侧边栏': 'Collapse sidebar',
+  '展开侧边栏': 'Expand sidebar',
   '管理后台': 'Admin Console',
   '前台首页': 'Home',
   '智能体': 'Agents',
@@ -196,6 +199,11 @@ const EN = {
   // ---------- 对话页 ----------
   '＋ 新建会话': '＋ New Chat',
   '历史会话': 'History',
+  // C·任务分组折叠（2026-12-08 对齐 TeleAgent）：会话时间分组组名
+  '今天': 'Today',
+  '昨天': 'Yesterday',
+  '近 7 天': 'Last 7 Days',
+  '更早': 'Earlier',
   '暂无历史会话': 'No conversations yet',
   '删除该会话？': 'Delete this conversation?',
   '发送': 'Send',

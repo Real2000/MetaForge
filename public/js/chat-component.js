@@ -385,13 +385,31 @@ export function mountChat(el, opts) {
     if (up && inp && !inp.value) { inp.value = up; inp.focus(); }
   }
 
-  function renderSessions() {
-    $('#sessList').innerHTML = sessions.map(s => `
-      <div class="sess-item ${currentSession?.id === s.id ? 'active' : ''}" data-id="${s.id}">
-        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.title)}</span>
-        ${s.running ? `<span class="sess-running" title="${esc(t('该会话正在生成中'))}">${esc(t('● 运行中'))}</span>` : ''}
-        <span class="del" data-del="${s.id}">✕</span>
-      </div>`).join('') || `<div style="padding:18px 12px;text-align:center;color:var(--text-3);font-size:12.5px;line-height:1.9">💡 ${t('还没有会话')}<br>${t('输入你的第一个问题，开始对话 →')}</div>`;
+  // C·任务分组折叠（2026-12-08 对齐 TeleAgent）：会话按更新时间分组（今天/昨天/近 7 天/更早），
+  // 组头可点击折叠（localStorage 记忆）；搜索命中时平铺展示——跨组扫读场景分组反而添乱。
+  const SESS_GROUPS = [
+    { key: 'today', label: '今天' },
+    { key: 'yesterday', label: '昨天' },
+    { key: 'week', label: '近 7 天' },
+    { key: 'older', label: '更早' },
+  ];
+  /** updated_at 为服务器 sv-SE 本地时间串（"2026-12-08 17:52:37"），空格换 T 解析（与断点续跑同口径）；解析失败归「更早」 */
+  function sessGroupKeyOf(s) {
+    const ts = Date.parse(String(s.updated_at || '').replace(' ', 'T'));
+    if (!Number.isFinite(ts)) return 'older';
+    const d = new Date();
+    const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    if (ts >= dayStart) return 'today';
+    if (ts >= dayStart - 86400000) return 'yesterday';
+    if (ts >= dayStart - 7 * 86400000) return 'week';
+    return 'older';
+  }
+  /** 折叠态记忆：{ today: 1, ... }；localStorage 不可用时返回空对象（不折叠、不崩） */
+  function sessFoldedMap() {
+    try { return JSON.parse(localStorage.getItem('ap_sess_folded') || '{}') || {}; } catch { return {}; }
+  }
+  /** 会话行事件绑定（分组/平铺共用）：点行开会话 + 删除 */
+  function bindSessionRows() {
     $('#sessList').querySelectorAll('.sess-item').forEach(item => {
       item.onclick = e => {
         if (e.target.dataset.del) return;
@@ -405,6 +423,44 @@ export function mountChat(el, opts) {
         await api('/chat/sessions/' + d.dataset.del, { method: 'DELETE' });
         if (currentSession?.id === +d.dataset.del) { currentSession = null; messages = []; renderMessages(); }
         loadSessions();
+      };
+    });
+  }
+
+  function renderSessions() {
+    const kw = ($('#sessSearch')?.value || '').trim();
+    const rowHTML = s => `
+      <div class="sess-item ${currentSession?.id === s.id ? 'active' : ''}" data-id="${s.id}">
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.title)}</span>
+        ${s.running ? `<span class="sess-running" title="${esc(t('该会话正在生成中'))}">${esc(t('● 运行中'))}</span>` : ''}
+        <span class="del" data-del="${s.id}">✕</span>
+      </div>`;
+    const emptyHTML = `<div style="padding:18px 12px;text-align:center;color:var(--text-3);font-size:12.5px;line-height:1.9">💡 ${t('还没有会话')}<br>${t('输入你的第一个问题，开始对话 →')}</div>`;
+    if (kw) { // 搜索：平铺命中结果
+      $('#sessList').innerHTML = sessions.map(rowHTML).join('') || emptyHTML;
+      bindSessionRows();
+      return;
+    }
+    const folded = sessFoldedMap();
+    const buckets = {};
+    sessions.forEach(s => { const k = sessGroupKeyOf(s); (buckets[k] = buckets[k] || []).push(s); });
+    $('#sessList').innerHTML = SESS_GROUPS.filter(g => buckets[g.key]?.length).map(g => `
+      <div class="sess-group-head ${folded[g.key] ? 'folded' : ''}" data-g="${g.key}">
+        <i class="gh-arrow">▸</i>${esc(t(g.label))}<span class="gh-count">${buckets[g.key].length}</span>
+      </div>
+      <div class="sess-group-items ${folded[g.key] ? 'folded' : ''}" data-gitems="${g.key}">${buckets[g.key].map(rowHTML).join('')}</div>`).join('') || emptyHTML;
+    bindSessionRows();
+    // 组头折叠：点击切换 + 持久化（重渲时从 localStorage 读回，跨刷新/跨渲染保持）
+    $('#sessList').querySelectorAll('.sess-group-head').forEach(h => {
+      h.onclick = () => {
+        const key = h.dataset.g;
+        const fold = !h.classList.contains('folded');
+        h.classList.toggle('folded', fold);
+        const items = $('#sessList').querySelector(`[data-gitems="${key}"]`);
+        if (items) items.classList.toggle('folded', fold);
+        const map = sessFoldedMap();
+        if (fold) map[key] = 1; else delete map[key];
+        try { localStorage.setItem('ap_sess_folded', JSON.stringify(map)); } catch { }
       };
     });
   }
