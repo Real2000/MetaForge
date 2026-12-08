@@ -292,7 +292,26 @@ router.get('/sessions', (req, res) => {
     args.push(`%${kw}%`, `%${kw}%`);
   }
   sql += ' ORDER BY s.updated_at DESC LIMIT 100';
-  res.json({ code: 0, data: dal.q(sql, [...args]) });
+  const rows = dal.q(sql, [...args]);
+  // B（2026-12-08 会话任务化）：运行中判定——checkpoints 存在 generating 态且 10 分钟内活跃。
+  // 正常完成路径 done 后 deleteCheckpoint（无残留）；崩溃/断电残留的 generating 由 10 分钟超时回收。
+  // JS 层判定而非 SQL 方言函数（datetime 语法 SQLite/PG 不互通），单次 IN 查询零方言风险。
+  try {
+    const ids = rows.map(r => r.id);
+    if (ids.length) {
+      const ph = ids.map(() => '?').join(',');
+      const cks = dal.q(`SELECT session_id, status, updated_at FROM checkpoints WHERE session_id IN (${ph})`, ids);
+      const tnow = Date.now();
+      const runMap = {};
+      for (const c of cks) {
+        if (c.status !== 'generating' || !c.updated_at) continue;
+        const ts = new Date(String(c.updated_at).replace(' ', 'T')).getTime(); // sv-SE 本地时间串，服务器本机解析一致
+        if (Number.isFinite(ts) && tnow - ts < 10 * 60 * 1000) runMap[c.session_id] = 1;
+      }
+      rows.forEach(r => { r.running = runMap[r.id] || 0; });
+    } else rows.forEach(r => { r.running = 0; });
+  } catch { rows.forEach(r => { r.running = 0; }); }
+  res.json({ code: 0, data: rows });
 });
 
 // 会话消息（关联 chat_traces 回填引用来源与工具调用，历史消息同样可见；含追问建议）
@@ -1344,8 +1363,10 @@ router.post('/stream', async (req, res) => {
           status,
           model: genMeta?.model || model || agent?.model || '',
         });
-      } catch { /* 检查点写失败不影响对话主链路 */ }
+      } catch (e) { console.error('[checkpoint] 写入失败（不影响对话主链路）：', e.message); } // 2026-12-08：曾为静默吞错——P1-6 续跑在 PG 生产自上线即坏却无人知，集成缺陷必须可观测
     };
+    ckSave('generating'); // B（2026-12-08 会话任务化）：请求受理即写 generating 快照——「运行中」判定立即生效；
+    // 此前依赖回复流过 200 字符才落 checkpoint，工具调用期间（full=0）表里无行，会话列表全程显示非运行中
     try {
       while (true) {
         const r = await gen.next();

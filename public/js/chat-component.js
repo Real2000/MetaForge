@@ -38,6 +38,30 @@ const SKILLS = [
 // P4 模型隔离（2026-10-22）：每种创作模式只显示对应类型的模型——对话→chat、图片→image、视频→video、语音→tts、PPT→chat（大纲由对话模型生成）
 const SKILL_MODEL_TYPE = { chat: 'chat', image: 'image', video: 'video', tts: 'tts', ppt: 'chat' };
 
+// ===== 2026-12-08 空状态欢迎页（对齐 TeleAgent 桌面端形态）：快捷能力行 + 场景推荐卡 =====
+// 点击能力/卡片仅预填输入框并聚焦（不直接发送——用户可改可补充），与「先看内容再发」的稳妥习惯一致
+const QUICK_CAPS = [
+  { ic: '📝', label: '写文档', prompt: '帮我写一份关于____的文档：结构清晰、要点完整，最后生成 Word 文件保存到桌面' },
+  { ic: '🧰', label: '替我办', prompt: '帮我____（如：在桌面建一个项目文件夹 / 整理文件 / 打开备忘录）——你已连接我的电脑，直接执行' },
+  { ic: '🔍', label: '做调研', prompt: '帮我调研____：最新进展、主要玩家、关键数据，多源交叉验证并标注来源，最后成文' },
+  { ic: '📊', label: '做表格', prompt: '帮我把____整理成 Excel 表格（表头样式、数字可运算），保存到桌面' },
+  { ic: '🪟', label: '搭应用', prompt: '帮我搭一个____小工具：单文件 HTML、双击即用、无外部依赖' },
+];
+const SCENE_POOL = [
+  { ic: '📈', title: '做项目复盘', desc: '目标实际对比、关键决策复盘', prompt: '帮我做一份项目复盘报告：目标 vs 实际、关键决策与得失、下一步行动，生成 Word 到桌面' },
+  { ic: '🖥️', title: '做客户提案PPT', desc: '痛点→方案→收益，提案逻辑打通', prompt: '帮我做一份客户提案 PPT：客户痛点、解决方案、预期收益、案例佐证，保存到桌面' },
+  { ic: '✍️', title: '审查合同风险', desc: '风险点+修改建议，一步到位', prompt: '我要审查一份合同的风险：上传后请指出风险点并给出修改建议（合同审查模板）' },
+  { ic: '✅', title: '写投标响应文档', desc: '评分点+策略+风险项，不遗漏', prompt: '帮我写投标响应文档：逐项覆盖评分点、应答策略、风险项提示，生成 Word 到桌面' },
+  { ic: '📅', title: '生成每周周报', desc: '成果、计划、风险，一键成文', prompt: '帮我生成周报：本周成果、下周计划、风险与求助，格式简洁，生成 Word 到桌面' },
+  { ic: '⚖️', title: '竞品对比分析', desc: '多维对比表+结论建议', prompt: '帮我做竞品对比分析：多维度对比表（Excel）+ 核心结论与建议' },
+  { ic: '📊', title: '数据转Excel', desc: '杂乱数据→可运算表格落桌面', prompt: '帮我把这些数据整理成 Excel 表格保存到桌面：' },
+  { ic: '🔎', title: '行业动态调研', desc: '近一周动态、来源交叉验证', prompt: '帮我调研近一周 ____ 行业动态：要点摘要+信息来源+时效标注' },
+  { ic: '🗒️', title: '整理会议纪要', desc: '决议、待办、责任人分清', prompt: '帮我整理会议纪要：讨论要点、会议决议、待办事项（标责任人），生成 Word 到桌面' },
+  { ic: '🗂️', title: '整理桌面文件', desc: '连接电脑直接操作，真整理', prompt: '帮我整理桌面：把散落的文件按类型归入文件夹，告诉我移动了什么' },
+  { ic: '🎨', title: '产品介绍PPT', desc: '功能亮点一页一主题', prompt: '帮我做产品介绍 PPT：功能亮点每页一个主题、要点精炼，保存到桌面' },
+  { ic: '📚', title: '调研报告成文', desc: '多源交叉+引用，Word交付', prompt: '帮我写调研报告：结构化章节、数据引用标来源、结论先行，生成 Word 到桌面' },
+];
+
 export function mountChat(el, opts) {
   let sessions = [];
   let currentSession = null;
@@ -129,9 +153,10 @@ export function mountChat(el, opts) {
              ${SKILLS.map(s => `<button class="skill-btn ${currentSkill === s.id ? 'active' : ''}" data-skill="${s.id ?? ''}" title="${s.label}">${s.icon}<span>${IS_TOUCH ? s.short : s.label}</span></button>`).join('')}
            </div>` : ''}
           <div class="chat-input-box">
-            <textarea id="chatInput" placeholder="${IS_TOUCH ? t('问我任何问题…') : t('输入消息，Enter 发送，Shift+Enter 换行')}"></textarea>
+            <textarea id="chatInput" placeholder="${IS_TOUCH ? t('问我任何问题…') : t('输入消息，Enter 发送，Shift+Enter 换行 · 请勿输入涉密数据')}"></textarea>
             <div class="chat-tools">
               <div class="left">
+                <span class="device-chip" id="deviceChip" title="${t('本机操作经已配对设备执行（路由全自动，此处仅展示连接状态）')}">🖥️ ${t('设备…')}</span>
                 <button class="btn sm" id="voiceBtn" title="${t('语音输入：点击开始，再点结束（浏览器语音识别）')}" style="padding:4px 10px">🎤</button>
                 <button class="btn sm" id="voiceRtBtn" title="${t('实时语音对话：连接平台语音通道，边听边说，可随时打断')}" style="padding:4px 10px">🎧</button>
                 <button class="btn sm" id="attachBtn" title="${t('附件：上传文件（PDF/DOCX/XLSX/TXT/MD ≤8MB），Excel 自动转表格文本分析')}" style="padding:4px 10px">📎</button>
@@ -147,6 +172,7 @@ export function mountChat(el, opts) {
               </div>
               <button class="send-btn" id="sendBtn">${t('发送 ➤')}</button>
             </div>
+            <div class="ai-disclaimer">${esc(t('内容由 AI 自动生成，无法确保真实准确性，仅供参考'))}</div>
           </div>
         </div>
       </div>
@@ -168,6 +194,28 @@ export function mountChat(el, opts) {
   const $ = sel => el.querySelector(sel);
   const scrollBox = $('#chatScroll');
   setupAttach(); // P5.14：📎 附件上传绑定（需在 $ 声明与 el.innerHTML 渲染之后执行）
+
+  // 🖥️ 设备连接徽标（2026-12-08 对齐 TeleAgent「本地运行」标签——展示性：路由全自动，此处仅展示连接状态）
+  // 60s 轮询：与桥端 30s 心跳周期匹配，开销一次轻查询；查询失败静默隐藏（不打扰对话）
+  (function setupDeviceChip() {
+    const chip = $('#deviceChip');
+    if (!chip) return;
+    const refresh = async () => {
+      try {
+        const j = await api('/localbridge/devices');
+        const list = (j && j.data) || [];
+        const dev = list.find(d => d.is_default) || list[0];
+        if (!dev) { chip.textContent = '🖥️ ' + t('未连接设备'); chip.classList.add('offline'); return; }
+        const on = dev.online === 1 || dev.online === '1' || dev.online === true;
+        chip.textContent = `🖥️ ${dev.device_name || t('我的设备')}${on ? '' : ' · ' + t('离线')}`;
+        chip.classList.toggle('offline', !on);
+        chip.title = t(on ? '已连接：本机操作（建文件夹/写文件/打开应用等）将在此设备真实执行'
+          : '设备离线：本机操作前请先打开设备上的平台助手客户端');
+      } catch { chip.style.display = 'none'; }
+    };
+    refresh();
+    setInterval(refresh, 60000);
+  })();
 
   // 🎤 语音输入（2026-10-22 P3）：浏览器 Web Speech API（Chrome 内置免费识别）；点击开始、再点结束，识别文本追加到输入框
   (function setupVoiceInput() {
@@ -303,6 +351,7 @@ export function mountChat(el, opts) {
     $('#sessList').innerHTML = sessions.map(s => `
       <div class="sess-item ${currentSession?.id === s.id ? 'active' : ''}" data-id="${s.id}">
         <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.title)}</span>
+        ${s.running ? `<span class="sess-running" title="${esc(t('该会话正在生成中'))}">${esc(t('● 运行中'))}</span>` : ''}
         <span class="del" data-del="${s.id}">✕</span>
       </div>`).join('') || `<div style="padding:18px 12px;text-align:center;color:var(--text-3);font-size:12.5px;line-height:1.9">💡 ${t('还没有会话')}<br>${t('输入你的第一个问题，开始对话 →')}</div>`;
     $('#sessList').querySelectorAll('.sess-item').forEach(item => {
@@ -342,15 +391,45 @@ export function mountChat(el, opts) {
           <div class="wh-txt"><h2>${esc(b.name)}</h2><p>${esc(b.desc || t('MetaForge 平台智能体'))}</p></div>
         </div>` : `
         <div class="welcome-hero">
-          <div class="wh-ic">✨</div>
-          <h2>${esc(t('有什么可以帮您？'))}</h2>
-          <p>${esc(t('MetaForge 企业智能体平台 · 对话 / 生图 / 视频 / PPT / 知识库一站搞定'))}</p>
+          <div class="wh-ic">🤖</div>
+          <h2>${esc(t('你说指令，我来办'))}</h2>
+          <p>${esc(t('能对话 · 能调工具 · 能操作你的电脑 · 能定时自动干'))}</p>
         </div>`}
         ${openingHtml}
+        ${!b ? `
+        <div class="quick-caps"><span class="qc-label">${esc(t('想做点什么：'))}</span>
+          ${QUICK_CAPS.map((c, i) => `<button class="quick-cap" data-cap="${i}" title="${esc(t('点击填入指令模板，可修改后发送'))}">${c.ic} ${esc(t(c.label))}</button>`).join('')}
+        </div>
+        <div class="scene-cards" id="sceneCards"></div>
+        <button class="scene-refresh" id="sceneRefresh">${esc(t('🔄 换一换'))}</button>` : ''}
         <div class="quick-qs" style="margin-bottom:22px">${qs.map((q, i) => `<span class="quick-q" data-q="${i}">${esc(q)}</span>`).join('')}</div>`;
       inner.querySelectorAll('.quick-q').forEach(q => {
         q.onclick = () => { $('#chatInput').value = qs[+q.dataset.q]; doSend(); };
       });
+      // 能力行与场景卡（仅无 agent 的首页空状态）：预填输入框并聚焦，不直接发送
+      if (!b) {
+        const drawScenes = () => {
+          const box = $('#sceneCards');
+          if (!box) return;
+          const pool = [...SCENE_POOL];
+          const picks = [];
+          while (picks.length < 4 && pool.length) picks.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+          box.innerHTML = picks.map((p, i) => `
+            <button class="scene-card" data-scene="${i}" title="${esc(t('点击填入任务指令，可修改后发送'))}">
+              <span class="sc-ic">${p.ic}</span>
+              <span class="sc-title">${esc(t(p.title))}</span>
+              <span class="sc-desc">${esc(t(p.desc))}</span>
+            </button>`).join('');
+          box.querySelectorAll('.scene-card').forEach((el, i) => {
+            el.onclick = () => { $('#chatInput').value = t(picks[i].prompt); $('#chatInput').focus(); };
+          });
+        };
+        drawScenes();
+        $('#sceneRefresh').onclick = drawScenes;
+        inner.querySelectorAll('.quick-cap').forEach(c => {
+          c.onclick = () => { $('#chatInput').value = t(QUICK_CAPS[+c.dataset.cap].prompt); $('#chatInput').focus(); };
+        });
+      }
       return;
     }
     inner.innerHTML = messages.map(m => {

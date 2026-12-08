@@ -1362,6 +1362,44 @@ function t(name, fn) {
     assert.ok(/let\s+outMasked\s*=/.test(src) && !/const\s+outMasked\s*=/.test(src), 'outMasked 必须为 let（claim-verify 追加警告需要可重赋值）');
     assert.ok(/outMasked\s*\+=\s*fabricNote/.test(src), '命中 fabricNote 时必须执行 outMasked += fabricNote 追加');
   });
+  // ===== 2026-12-08 对话页对齐 TeleAgent 桌面端（方案 A+B+C+D）：空状态欢迎页/会话任务化/输入区/安全标签 =====
+  await t('TeleAgent 对齐：欢迎页场景池/会话运行徽标/输入区安全件/头部安全标签（源码锚）', () => {
+    const cc = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'chat-component.js'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'css', 'app.css'), 'utf8');
+    const appjs = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'app.js'), 'utf8');
+    const chatSrc = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'routes', 'chat.js'), 'utf8');
+    // A 空状态欢迎页：能力行 + 场景池 + 换一换（点击预填不直发）
+    assert.ok(cc.includes('QUICK_CAPS') && cc.includes('SCENE_POOL'), '快捷能力行与场景推荐池应在位');
+    assert.ok(cc.includes('scene-refresh') && cc.includes('drawScenes'), '换一换与随机抽卡逻辑应在位');
+    assert.ok(cc.includes('data-cap') && cc.includes('data-scene'), '能力/场景卡应有点击绑定');
+    // B 会话任务化：运行中徽标 + 后端 running 判定（checkpoint 10 分钟超时）
+    assert.ok(cc.includes('sess-running'), '会话运行中徽标应渲染');
+    assert.ok(chatSrc.includes('FROM checkpoints WHERE session_id IN') && chatSrc.includes("runMap[c.session_id] = 1"), 'sessions 接口应含运行中判定');
+    assert.ok(chatSrc.includes('10 * 60 * 1000'), '崩溃残留 generating 应有 10 分钟超时兜底');
+    // C 输入区：拖拽调高 + 涉敏提示 + 免责行 + 设备徽标（展示性）
+    assert.ok(css.includes('resize: vertical'), '输入框应可拖拽调高');
+    assert.ok(cc.includes('请勿输入涉密数据'), '输入框应有涉敏提醒');
+    assert.ok(cc.includes('ai-disclaimer'), 'AI 免责声明应渲染');
+    assert.ok(cc.includes("api('/localbridge/devices')"), '设备徽标应接线 devices 接口（展示性标签）');
+    // D 头部安全状态标签
+    assert.ok(appjs.includes('secure-badge'), '头部安全状态标签应在位');
+  });
+  // 2026-12-08 生产实锤：upsertCheckpoint 的 created_at 占位符缺参数（7列6槽只传5参）——
+  // PG 生产 INSERT 报错被 ckSave 静默吞掉，P1-6 断网续跑与「会话运行中」判定双双失效；
+  // 本地 SQLite 宽容绑定全绿，单测测不出。datetime('now') 本身是方言层合法构造
+  // （billing/payment/workflow 十余处在产线正常，lint:dialect 审计覆盖），此守卫只锚定
+  // 实际爆点：upsertCheckpoint 的占位符与参数必须对齐且不再内嵌方言函数。
+  await t('checkpoint 方言守卫：upsertCheckpoint 占位符与参数对齐（PG 生产实锤修复锚）', () => {
+    const db = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'db.js'), 'utf8');
+    const fn = /function upsertCheckpoint[\s\S]*?\n}/.exec(db);
+    assert.ok(fn, 'db.js 应存在 upsertCheckpoint 函数');
+    // 剥掉注释行再断言——修复说明注释里引述了 datetime('now') 事故原文，不能误伤
+    const body = fn[0].split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n');
+    const slots = (body.match(/\?/g) || []).length;
+    assert.strictEqual(slots, 7, `INSERT 占位符应恰为 7 个（7列对齐），实际 ${slots}`);
+    assert.ok(!/datetime\s*\(/.test(body), 'upsertCheckpoint 不得内嵌方言函数（时间戳 JS 侧生成传参）');
+    assert.ok(/\.run\(sessionId, .+, ts, ts\)/.test(body), 'run 应传 7 参（含 created_at/updated_at 两个 ts）');
+  });
   // BugFix（2026-12-07 17:39 事故）：delete op 三端注册（产品无删除能力曾致模型编造「已成功删除」）
   await t('delete op：白名单/档位/schema 注册一致性', () => {
     const lb = require('../src-server/routes/localbridge');

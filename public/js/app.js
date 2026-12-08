@@ -155,6 +155,7 @@ function layoutShell(kind, currentPath, title, contentHTML) {
               <option value="">${t('全部空间')}</option>
             </select>
           </div>
+          <span class="secure-badge" id="secureBadge" title="${t('平台安全防护：输入注入检测 · PII 脱敏 · 高危工具确认 · 产物核实')}">🛡 ${t('安全防护中')}</span>
           <span class="user-chip" id="userChip">
             <span class="avatar">${esc((user.nickname || user.username || 'U')[0])}</span>
             <span>${esc(user.nickname || user.username || '')}</span>

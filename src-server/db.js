@@ -1956,12 +1956,17 @@ const tableEntityRelations = 'entity_relations';
 // 语义：stream 生成中每 ~200 token 节流 UPSERT 当前快照；异常中断标记 aborted；
 // 正常完成删除。前端发现 status != 'done' 的检查点时提示「继续生成」。
 function upsertCheckpoint(sessionId, { userContent, partialContent, status, model }) {
+  // 2026-12-08 生产实锤修复：原 SQL 用 datetime('now','localtime')（SQLite 专有方言）且 created_at
+  // 占位符缺参数（7列 6占位符 只传5参）——PG 生产环境 INSERT 报错被 ckSave 的 catch 吞掉，
+  // P1-6 断网续跑与「会话运行中」判定双双失效（本地 SQLite 宽容绑定全绿，单测测不出）。
+  // 改为 JS 侧生成时间戳传参（与 now() 同源格式 sv-SE），PG/SQLite 双轨通用。
+  const ts = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' });
   db.prepare(`INSERT INTO checkpoints (session_id, user_content, partial_content, status, model, created_at, updated_at)
-    VALUES (?,?,?,?,?,?,datetime('now','localtime'))
+    VALUES (?,?,?,?,?,?,?)
     ON CONFLICT(session_id) DO UPDATE SET
       partial_content=excluded.partial_content, status=excluded.status,
-      model=excluded.model, updated_at=datetime('now','localtime')`)
-    .run(sessionId, userContent || '', partialContent || '', status || 'generating', model || '');
+      model=excluded.model, updated_at=excluded.updated_at`)
+    .run(sessionId, userContent || '', partialContent || '', status || 'generating', model || '', ts, ts);
 }
 function getCheckpoint(sessionId) {
   return db.prepare('SELECT * FROM checkpoints WHERE session_id=?').get(sessionId);

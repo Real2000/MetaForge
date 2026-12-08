@@ -233,7 +233,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .m-bubble .kb-ref b { color: var(--brand); }
 .chat-input-bar { border-top: 1px solid var(--border); background: var(--card); padding: 14px 24px 18px; }
 .chat-input-box { max-width: min(980px, calc(100% - 48px)); width: 100%; margin: 0 auto; }
-.chat-input-box textarea { width: 100%; border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; font-size: 14px; font-family: inherit; outline: none; resize: none; height: 86px; transition: border .15s; background: var(--card); }
+.chat-input-box textarea { width: 100%; border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; font-size: 14px; font-family: inherit; outline: none; resize: vertical; min-height: 54px; max-height: 260px; height: 86px; transition: border .15s; background: var(--card); } /* 2026-12-08：可拖拽调高（对齐 TeleAgent） */
 .chat-input-box textarea:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--focus-ring); }
 .chat-tools { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
 .chat-tools .left { display: flex; align-items: center; gap: 10px; }
@@ -737,3 +737,27 @@ html.embed .content { padding: 0 !important; }
 .icp-login{position:fixed;left:0;right:0;bottom:14px;text-align:center;font-size:11px;z-index:5}
 .icp-login a{color:rgba(255,255,255,.42);text-decoration:none}
 .icp-login a:hover{color:rgba(255,255,255,.72);text-decoration:underline}
+
+/* ===== 2026-12-08 对话页对齐 TeleAgent 桌面端：空状态欢迎页 / 会话任务化徽标 / 输入区安全件 ===== */
+.quick-caps { display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; margin:0 0 16px; }
+.quick-caps .qc-label { font-size:13px; color:var(--text-3); }
+.quick-cap { border:1px solid var(--border); background:var(--card); color:var(--text-2); border-radius:999px; padding:6px 14px; font-size:13px; cursor:pointer; transition:all .15s; font-family:inherit; }
+.quick-cap:hover { border-color:var(--brand); color:var(--brand); box-shadow:0 0 0 3px var(--focus-ring); }
+.scene-cards { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; max-width:880px; margin:0 auto 12px; padding:0 4px; }
+.scene-card { display:flex; flex-direction:column; align-items:flex-start; gap:5px; text-align:left; padding:14px; border:1px solid var(--border); border-radius:12px; background:linear-gradient(135deg, rgba(37,99,235,.05), rgba(147,51,234,.06)); cursor:pointer; transition:all .15s; font-family:inherit; }
+.scene-card:hover { transform:translateY(-2px); border-color:var(--brand); box-shadow:0 4px 12px rgba(0,0,0,.08); }
+.scene-card .sc-ic { font-size:22px; line-height:1; }
+.scene-card .sc-title { font-size:13.5px; font-weight:700; color:var(--text-1); }
+.scene-card .sc-desc { font-size:11.5px; color:var(--text-3); line-height:1.5; }
+.scene-refresh { display:block; margin:0 auto 22px; border:none; background:none; color:var(--text-3); font-size:12px; cursor:pointer; padding:4px 12px; border-radius:8px; font-family:inherit; }
+.scene-refresh:hover { color:var(--brand); background:rgba(37,99,235,.08); }
+/* 会话任务化：运行中徽标（脉冲动画）；非运行态不标注，保持列表干净 */
+.sess-running { flex:none; margin-left:6px; font-size:11px; color:#2563eb; background:rgba(37,99,235,.1); border-radius:999px; padding:1px 8px; white-space:nowrap; animation:sessPulse 1.6s infinite; }
+@keyframes sessPulse { 0%,100%{opacity:1} 50%{opacity:.45} }
+/* 设备连接徽标（展示性）与 AI 免责声明 */
+.device-chip { font-size:12px; color:var(--text-2); background:rgba(37,99,235,.07); border-radius:999px; padding:4px 10px; white-space:nowrap; max-width:180px; overflow:hidden; text-overflow:ellipsis; }
+.device-chip.offline { color:var(--text-3); background:rgba(0,0,0,.05); }
+.ai-disclaimer { text-align:center; font-size:11px; color:var(--text-3); padding-top:8px; }
+/* 头部安全状态标签 */
+.secure-badge { font-size:12px; color:#15803d; background:rgba(34,197,94,.12); border-radius:999px; padding:4px 10px; white-space:nowrap; }
+@media (max-width: 900px) { .scene-cards { grid-template-columns:repeat(2,1fr); } .quick-cap { font-size:12px; padding:5px 10px; } }
