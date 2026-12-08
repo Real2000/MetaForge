@@ -50,7 +50,7 @@ function loadConfig() {
 const CFG = loadConfig();
 
 // D2-3 桌面端升级通道：客户端版本号（随发布包递增；自动更新据此与平台发布清单比对）
-const BRIDGE_VERSION = '1.0.5'; // 1.0.5（2026-12-08）：客户端化——内置状态面板服务（127.0.0.1 只读）+ Swift 原生窗口壳；1.0.4：delete op；1.0.3：TCC 拒绝人话化；1.0.2：rename op
+const BRIDGE_VERSION = '1.0.6'; // 1.0.6（2026-12-08）：新增 download op（云端产物落地本地，如 word 文档直接存桌面）；1.0.5：客户端化（状态面板+原生窗口壳+守护解耦）；1.0.4：delete op
 
 // ---------- 日志（追加写，轮转保护：>5MB 截断） ----------
 function log(...a) {
@@ -71,7 +71,7 @@ const BACKUP_DIR = path.join(CONF_DIR, 'backups'); // D1-1：写前备份存放�
 const TIER_ORDER = { readonly: 0, standard: 1, full: 2 };
 const TIER_OPS = {
   readonly: ['list_dir', 'file_read', 'file_diff', 'clipboard_read', 'window_list', 'screenshot'],
-  standard: ['mkdir', 'rename', 'delete', 'open_app', 'notify', 'window_focus', 'file_write', 'file_backup', 'file_patch', 'file_restore'],
+  standard: ['mkdir', 'rename', 'delete', 'download', 'open_app', 'notify', 'window_focus', 'file_write', 'file_backup', 'file_patch', 'file_restore'],
   full: ['key_type', 'mouse_click', 'clipboard_write', 'terminal', 'run_python'],
 };
 function allowedOps(tier) {
@@ -183,6 +183,24 @@ async function runOp(op, params, opts = {}) {
       if (fs.existsSync(dst)) dst = path.join(trash, `${path.basename(src)}-${Date.now()}`); // 废纸篓同名防覆盖
       fs.renameSync(src, dst);
       return { ok: true, data: { from: src, trashed_to: dst, recoverable: true, note: '已移入废纸篓，可在废纸篓中恢复' } };
+    }
+    // 2026-12-08 用户需求「直接在桌面生成 .docx」：云端产物落地——从平台 /uploads/ 下载写到
+    // 主目录内。安全四条：①url 白名单 ^/uploads/（双层：服务端已拦，此处二次校验——防桥
+    // 被诱导当任意 URL 下载器）；②safeJoin 卡主目录边界与 Library 保护区；③拒绝覆盖已存在
+    // 文件（防误删本地同名文件，与 rename 防呆同哲学）；④20MB 上限（防大文件打爆内存）。
+    case 'download': {
+      const u = String(P.url || '');
+      if (!/^\/uploads\//.test(u) || /[\s?&]/.test(u)) throw new Error(`仅允许平台产物路径（/uploads/ 开头，拒绝外部地址）：${u.slice(0, 80)}`);
+      const dst = safeJoin(HOME, P.target);
+      if (fs.existsSync(dst)) throw new Error(`目标文件已存在，不会覆盖：${P.target}（请换一个文件名，或先删除/改名该目标）`);
+      const res = await fetch(CFG.platform_url + u, { headers: { 'X-Device-Token': CFG.device_token } });
+      if (!res.ok) throw new Error(`平台下载失败（HTTP ${res.status}）：${u.slice(0, 80)}`);
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (buf.length > 20 * 1024 * 1024) throw new Error(`文件过大（${(buf.length / 1048576).toFixed(1)}MB，上限 20MB）`);
+      if (!buf.length) throw new Error('下载内容为空（产物可能已过期，请重新生成）');
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.writeFileSync(dst, buf);
+      return { ok: true, data: { url: u, path: dst, bytes: buf.length, note: '已写入本地' } };
     }
     case 'list_dir': {
       const dir = safeJoin(HOME, P.target || '.');

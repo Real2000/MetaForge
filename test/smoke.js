@@ -1341,6 +1341,25 @@ function t(name, fn) {
     const extra = require('../src-server/lib/tools-extra');
     assert.ok(extra.local_exec.schema.function.parameters.properties.op.enum.includes('delete'), 'schema enum 应含 delete');
   });
+  // 2026-12-08 用户需求「直接在桌面生成 .docx」：download op 三端注册 + url 白名单
+  await t('download op：白名单/档位/schema + url 白名单校验', async () => {
+    const lb = require('../src-server/routes/localbridge');
+    assert.ok(lb.OPS_WHITELIST.includes('download'), 'download 应在 OPS_WHITELIST');
+    assert.ok(lb.TIER_OPS.standard.includes('download'), 'download 应归 standard（写文件，与 file_write 同级）');
+    assert.ok(lb.opAllowedForTier('download', 'standard'), 'standard 档应允许 download');
+    assert.ok(!lb.opAllowedForTier('download', 'readonly'), 'readonly 档应拒绝 download');
+    const extra = require('../src-server/lib/tools-extra');
+    assert.ok(extra.local_exec.schema.function.parameters.properties.op.enum.includes('download'), 'schema enum 应含 download');
+    // url 白名单：/uploads/ 放行；外部地址拒绝（防桥被诱导当任意 URL 下载器）
+    const r1 = await extra.local_exec.run({ op: 'download', url: 'https://evil.com/x.docx', target: 'Desktop/a.docx' }, { username: 'admin' });
+    assert.ok(String(r1).includes('仅允许平台产物路径'), '外部 URL 应被白名单拒绝：' + String(r1).slice(0, 60));
+    const r2 = await extra.local_exec.run({ op: 'download', url: '/uploads/exports/x.docx', target: 'Desktop/a.docx' }, { username: 'tester-no-device' });
+    assert.ok(String(r2).includes('还没有配对'), '合法 url 未配对应走安装引导（白名单通过后才查设备）');
+    // save_to 风险联动：export_word 带 save_to → toolRiskOf 判 high（弹确认卡）；不带 → 保持原级
+    const tools2 = require('../src-server/lib/tools');
+    assert.strictEqual(tools2.toolRiskOf('export_word', { argsJson: '{"title":"a","markdown":"b","save_to":"Desktop"}' }), 'high', 'export_word+save_to 应升 high（含本地写入）');
+    assert.notStrictEqual(tools2.toolRiskOf('export_word', { argsJson: '{"title":"a","markdown":"b"}' }), 'high', 'export_word 不带 save_to 维持原风险级');
+  });
   // BugFix（2026-12-08 会话36实锤）：产物标记修复器——模型把 [WORD:url|名] 改写成
   // markdown 链接致前端下载卡消失（用户视角「生成了没结果」）
   await t('artifact-markers：改坏的产物标记归一化 × 普通链接不误伤', () => {

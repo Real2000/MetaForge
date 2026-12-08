@@ -723,18 +723,35 @@ const export_word = {
         properties: {
           title: { type: 'string', description: '文档标题（同时作为文件名）' },
           markdown: { type: 'string', description: '完整的 Markdown 文档内容' },
+          save_to: { type: 'string', description: '可选：直接保存到用户本地电脑的目录（相对其主目录的路径，如 "Desktop" 保存到桌面、"Documents/报告" 保存到文稿/报告）。用户说「保存到桌面」「在桌面生成」时传此参数；不传则仅生成云端下载卡片。带此参数会写文件到用户电脑，需用户在确认卡上批准。' },
         },
         required: ['title', 'markdown'],
       },
     },
   },
-  run: async (args) => {
+  run: async (args, ctx) => {
     const title = String(args.title || '文档').replace(/[\\/:*?"<>|\[\]]+/g, '-').trim().slice(0, 40) || '文档';
-    const md = String(args.markdown || '').trim();
+    const md = String(args.markdown || args.content || '').trim(); // 兼容 content 别名：实测模型偶发误写参数名（2026-12-08 终验现场），schema 单字段没必要因命名拒请求
     if (!md) return '缺少 markdown 参数（文档内容为空）';
     try {
       const url = await mdToWordFile(md, title);
-      return `Word 文档「${title}.docx」已生成（保存在云端服务器）：\n\n[WORD:${url}|${title}.docx]\n\n请在回答中原样保留以上标记（前端渲染为下载卡片），不要重复粘贴全文，也不要把它改写成 markdown 链接。\n重要：文档在云端，不在用户的电脑上——请引导用户点击下载卡片获取文件；禁止声称文件已保存/已生成在用户桌面或任何本地文件夹。`;
+      // save_to（2026-12-08 用户需求「直接在桌面生成 .docx」）：单步原子落地——云端生成后
+      // 套调同模块的 local_exec（download op）把文件写到用户电脑。多步模型编排（先生成再
+      // 下载）实测不可靠（模型常只走第一步就收工），故把落地收敛进工具内部，模型只调一次。
+      // 复用 local_exec.run 全套防线：设备查询/档位校验/url 白名单/入队轮询/防覆盖；携带
+      // save_to 时 toolRiskOf 判 high → 对话链路弹确认卡（用户可在卡片上看到 save_to 参数）。
+      const saveTo = String(args.save_to || '').trim().replace(/^\/+|\/+$/g, '');
+      if (saveTo) {
+        if (!/^[\w\u4e00-\u9fa5 ./-]{1,120}$/.test(saveTo)) return `Word 文档「${title}.docx」已生成（云端）：\n\n[WORD:${url}|${title}.docx]\n\n但 save_to 参数不合法（仅允许目录名，如 Desktop），已跳过本地保存，请让用户点击下载卡片获取文件。`;
+        const fileName = `${String(title).replace(/[\\/:*?"<>|[\]]+/g, '-')}.docx`;
+        const saved = await local_exec.run({ op: 'download', url, target: `${saveTo}/${fileName}` }, { username: ctx?.username });
+        const s = String(saved);
+        if (s.includes('✅') || s.includes('"ok":true')) {
+          return `Word 文档「${title}.docx」已生成并保存到用户本地：${s}`;
+        }
+        return `Word 文档「${title}.docx」已生成（云端）：\n\n[WORD:${url}|${title}.docx]\n\n但保存到用户本地失败——${s.slice(0, 200)}\n请把失败原因如实告诉用户，并引导用户点击下载卡片手动保存。`;
+      }
+      return `Word 文档「${title}.docx」已生成（保存在云端服务器）：\n\n[WORD:${url}|${title}.docx]\n\n请在回答中原样保留以上标记（前端渲染为下载卡片），不要重复粘贴全文，也不要把它改写成 markdown 链接。\n说明：文档在云端，不在用户的电脑上。若用户希望文件直接出现在他的电脑（如「保存到桌面」「在桌面生成」），请重新调用本工具并传 save_to 参数（如 save_to: "Desktop"）把文件落到本地；仅保存云端时引导用户点击下载卡片。`;
     } catch (e) {
       return 'Word 导出失败：' + e.message;
     }
@@ -994,7 +1011,7 @@ const local_exec = {
     function: {
       name: 'local_exec',
       description: '操作用户已配对的本地电脑（需用户安装「TeleAgent 智能体平台助手」客户端并配对）。' +
-        '支持 21 种白名单操作（受设备三档权限上限约束：只读/标准/全权）。' +
+        '支持 22 种白名单操作（受设备三档权限上限约束：只读/标准/全权）。' +
         '文件类：mkdir（在用户主目录内创建/确认文件夹，target 为相对路径如 "Desktop/新项目"）、' +
         'rename（重命名或移动文件/文件夹：target 现路径，dest 新路径；若仅改名则 target/dest 同目录，若跨目录则同时完成移动；不会覆盖已存在目标），' +
         'list_dir（列目录，返回名称与类型）、' +
@@ -1015,7 +1032,7 @@ const local_exec = {
         parameters: {
           type: 'object',
           properties: {
-            op: { type: 'string', enum: ['mkdir', 'list_dir', 'rename', 'delete', 'open_app', 'notify',
+            op: { type: 'string', enum: ['mkdir', 'list_dir', 'rename', 'delete', 'download', 'open_app', 'notify',
                 'screenshot', 'clipboard_read', 'clipboard_write', 'key_type', 'mouse_click',
                 'window_list', 'window_focus', 'file_read', 'file_write',
                 'file_backup', 'file_diff', 'file_patch', 'file_restore', 'terminal', 'run_python'
@@ -1047,6 +1064,9 @@ const local_exec = {
     const { OPS_WHITELIST, opAllowedForTier, normalizeTier, opMinTier, TIER_OPS } = require('../routes/localbridge');
     const op = String(args.op || '');
     if (!OPS_WHITELIST.includes(op)) return `⛔ 不支持的操作「${op}」（白名单：${OPS_WHITELIST.join('/')}）`;
+    // download url 预校验（2026-12-08）：非法地址在设备查询前拒绝——无需消耗设备查询，且测试不依赖设备存在
+    if (op === 'download' && !/^\/uploads\/[\w.\/%\u4e00-\u9fa5-]+$/i.test(String(args.url || '')))
+      return '⛔ download 的 url 仅允许平台产物路径（/uploads/ 开头，如 export_word 返回的 [WORD:url] 标记中的 url），拒绝外部地址';
     const username = ctx.username;
     if (!username) return '⛔ 缺少用户上下文，无法路由到设备';
     const dev = dal.getq('SELECT * FROM localbridge_devices WHERE username=? AND is_default=1', [username])
@@ -1070,6 +1090,10 @@ const local_exec = {
       params.dest = String(args.dest || '').slice(0, 500);
     }
     if (op === 'delete') { // BugFix（2026-12-07 17:39）：删除（废纸篓式可恢复）；仅 target，多余字段不进桥
+      params.target = String(args.target || '').slice(0, 500);
+    }
+    if (op === 'download') { // 2026-12-08：云端产物落地（url 已预校验，此处仅清洗透传）
+      params.url = String(args.url || '').slice(0, 500);
       params.target = String(args.target || '').slice(0, 500);
     }
     if (op === 'open_app') params.app = String(args.app || '').slice(0, 60);

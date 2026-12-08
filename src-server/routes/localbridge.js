@@ -36,6 +36,11 @@ const OPS_WHITELIST = ['mkdir', 'list_dir', 'open_app', 'notify',
   // 归 standard（结构写）；桥端实现为移入 ~/.Trash 废纸篓（可恢复、纯 fs 无需 Apple Events 授权），
   // 同名自动加时间戳后缀，拒绝删 HOME 本身。
   'delete',
+  // 2026-12-08 用户需求「直接在桌面生成 .docx」：云端产物落地——把平台 /uploads/ 下的文件
+  // （export_word 的 docx、图表、音频等）下载写到本地。归 standard（写文件，与 file_write 同级）；
+  // 安全双层：服务端只放行 ^/uploads/ 自家产物路径（防桥被诱导当任意 URL 下载器），
+  // 桥端同样白名单校验 + safeJoin 卡主目录边界 + 拒绝覆盖已存在文件 + 20MB 上限。
+  'download',
 ];
 
 // ---------------- D1-1 三档权限模型（设备级能力上限，唯一权威源） ----------------
@@ -44,7 +49,7 @@ const OPS_WHITELIST = ['mkdir', 'list_dir', 'open_app', 'notify',
 const TIER_ORDER = { readonly: 0, standard: 1, full: 2 };
 const TIER_OPS = {
   readonly: ['list_dir', 'file_read', 'file_diff', 'clipboard_read', 'window_list', 'screenshot'],
-  standard: ['mkdir', 'rename', 'delete', 'open_app', 'notify', 'window_focus', 'file_write', 'file_backup', 'file_patch', 'file_restore'],
+  standard: ['mkdir', 'rename', 'delete', 'download', 'open_app', 'notify', 'window_focus', 'file_write', 'file_backup', 'file_patch', 'file_restore'],
   full: ['key_type', 'mouse_click', 'clipboard_write', 'terminal', 'run_python'],
 };
 const TIERS = ['readonly', 'standard', 'full'];

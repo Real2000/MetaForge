@@ -193,6 +193,9 @@ const TOOL_RISK = {
 };
 function toolRiskOf(name, ctx = {}) {
   if (name.startsWith('agent_call_') || name.startsWith('local_')) return 'high';
+  // 2026-12-08「桌面生成 docx」：export_word 带 save_to 时内嵌本地落地动作（套调 local_exec
+  // 的 download——写文件到用户电脑），风险随行为升 high（默认权限弹确认卡，卡片可见 save_to 参数）
+  if (name === 'export_word' && ctx.argsJson && /"save_to"\s*:/.test(String(ctx.argsJson))) return 'high';
   // P5.32 MCP 细粒度分级（白名单式）：默认整类 high；仅当①执行上下文提供了智能体挂载的 MCP 清单
   // ②对应 server 管理员显式 trusted=1 ③该工具分级结果为 low 时才降为 low——任一不满足保守按 high。
   // 无 ctx（旧调用方/未知来源）与旧缓存（无 risk 字段）均安全回落 high，向后兼容。
