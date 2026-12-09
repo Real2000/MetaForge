@@ -951,6 +951,38 @@ const ALL_MIGRATIONS = [
   }, down: ({ db }) => {
     try { db.exec('DROP INDEX IF EXISTS idx_notifications_user'); } catch { /* 对称 no-op */ }
   } },
+  // === P1 事件中心 + 配额池化（2026-12-09 对标 KYMO 补齐） ===
+  { id: 147, name: 'event_hub 事件定义表', table: 'event_hub', createSql: `CREATE TABLE IF NOT EXISTS event_hub (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    event_type TEXT NOT NULL DEFAULT 'custom',
+    trigger_source TEXT DEFAULT 'audit',
+    match_action TEXT DEFAULT '',
+    match_detail_keyword TEXT DEFAULT '',
+    webhook_url TEXT DEFAULT '',
+    enabled INTEGER DEFAULT 1,
+    created_at TEXT
+  )`, down: ({ db }) => { try { db.exec('DROP TABLE IF EXISTS event_hub'); } catch { } } },
+  { id: 148, name: 'event_deliveries 事件投递记录表', table: 'event_deliveries', createSql: `CREATE TABLE IF NOT EXISTS event_deliveries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_id INTEGER NOT NULL,
+    event_name TEXT DEFAULT '',
+    payload TEXT DEFAULT '',
+    status TEXT DEFAULT 'pending',
+    response_code INTEGER DEFAULT 0,
+    response_body TEXT DEFAULT '',
+    created_at TEXT
+  )`, down: ({ db }) => { try { db.exec('DROP TABLE IF EXISTS event_deliveries'); } catch { } } },
+  { id: 149, name: 'quota_policies 配额池化策略表', table: 'quota_policies', createSql: `CREATE TABLE IF NOT EXISTS quota_policies (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    period TEXT NOT NULL DEFAULT 'MONTH',
+    subject TEXT NOT NULL DEFAULT 'USER',
+    resource TEXT NOT NULL DEFAULT 'ALL',
+    limit_value INTEGER NOT NULL DEFAULT 0,
+    mode TEXT NOT NULL DEFAULT 'shared',
+    enabled INTEGER DEFAULT 1,
+    created_at TEXT
+  )`, down: ({ db }) => { try { db.exec('DROP TABLE IF EXISTS quota_policies'); } catch { } } },
 ];
 
 module.exports = {

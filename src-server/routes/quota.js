@@ -85,4 +85,42 @@ router.put('/users/:username', adminOnly, (req, res) => {
   res.json({ code: 0, msg: total === 0 ? '已设为不限量' : `配额已设为 ${total.toLocaleString('zh-CN')} tokens` });
 });
 
+// P1 配额池化策略（2026-12-09 对标 KYMO 补齐）：周期×主体×资源配额策略 CRUD
+router.get('/policies', adminOnly, (req, res) => {
+  const rows = dal.q('SELECT * FROM quota_policies ORDER BY period, subject, resource');
+  res.json({ code: 0, data: rows });
+});
+
+router.post('/policies', adminOnly, (req, res) => {
+  const { period, subject, resource, limit_value, mode, enabled } = req.body || {};
+  const PERIODS = ['DAY', 'HOUR', 'WEEK', 'MONTH', 'QUARTER'];
+  const SUBJECTS = ['USER', 'PLATFORM'];
+  const RESOURCES = ['ALL', 'MODEL_CONFIG', 'HARNESS'];
+  const MODES = ['shared', 'dedicated'];
+  if (!PERIODS.includes(period)) return res.json({ code: 400, msg: '周期须为 DAY/HOUR/WEEK/MONTH/QUARTER' });
+  if (!SUBJECTS.includes(subject)) return res.json({ code: 400, msg: '主体须为 USER/PLATFORM' });
+  if (!RESOURCES.includes(resource)) return res.json({ code: 400, msg: '资源须为 ALL/MODEL_CONFIG/HARNESS' });
+  if (!MODES.includes(mode)) return res.json({ code: 400, msg: '模式须为 shared/dedicated' });
+  const limit = Math.max(0, Math.floor(+(limit_value || 0)));
+  dal.runq('INSERT INTO quota_policies (period,subject,resource,limit_value,mode,enabled,created_at) VALUES (?,?,?,?,?,?,?)',
+    [period, subject, resource, limit, mode, enabled === false ? 0 : 1, now()]);
+  res.json({ code: 0, msg: '策略已创建' });
+});
+
+router.put('/policies/:id', adminOnly, (req, res) => {
+  const row = dal.getq('SELECT * FROM quota_policies WHERE id=?', [req.params.id]);
+  if (!row) return res.json({ code: 404, msg: '策略不存在' });
+  const { period, subject, resource, limit_value, mode, enabled } = req.body || {};
+  dal.runq('UPDATE quota_policies SET period=?,subject=?,resource=?,limit_value=?,mode=?,enabled=? WHERE id=?',
+    [String(period || row.period), String(subject || row.subject), String(resource || row.resource),
+     Math.max(0, Math.floor(+(limit_value ?? row.limit_value))), String(mode || row.mode),
+     enabled === false ? 0 : (enabled === true ? 1 : row.enabled), req.params.id]);
+  res.json({ code: 0, msg: '已保存' });
+});
+
+router.delete('/policies/:id', adminOnly, (req, res) => {
+  dal.runq('DELETE FROM quota_policies WHERE id=?', [req.params.id]);
+  res.json({ code: 0, msg: '已删除' });
+});
+
 module.exports = router;

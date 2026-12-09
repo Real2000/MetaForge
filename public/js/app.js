@@ -42,6 +42,7 @@ const routes = {
   '/admin/models': { page: () => import('./admin/models.js'), layout: 'admin', title: '模型接入', admin: true },
   '/admin/secrets': { page: () => import('./admin/secrets.js'), layout: 'admin', title: '密钥管理', admin: true },
   '/admin/security': { page: () => import('./admin/security.js'), layout: 'admin', title: '安全合规', admin: true },
+  '/admin/events': { page: () => import('./admin/events.js'), layout: 'admin', title: '事件中心', admin: true }, // P1 事件中心
   '/admin/mcp': { page: () => import('./admin/mcp.js'), layout: 'admin', title: 'MCP 服务', admin: true },
   '/admin/quota': { page: () => import('./admin/quota.js'), layout: 'admin', title: '用量与配额', admin: true },
   '/admin/payment': { page: () => import('./admin/payment.js'), layout: 'admin', title: '租户账单与订阅', admin: true }, // MT-11/13
@@ -80,6 +81,7 @@ const adminNav = [
   { href: '#/admin/models', ic: '🧠', label: '模型接入' },
   { href: '#/admin/secrets', ic: '🔐', label: '密钥管理' },
   { href: '#/admin/security', ic: '🛡️', label: '安全合规' },
+  { href: '#/admin/events', ic: '📡', label: '事件中心' },
   { href: '#/admin/quota', ic: '💳', label: '用量与配额' },
   { href: '#/admin/payment', ic: '🧾', label: '租户账单与订阅' }, // MT-11/13 租户账单 + 支付订阅闭环
   { href: '#/admin/license', ic: '📜', label: 'License 授权' }, // V3 商业授权（买断/订阅/绑定）

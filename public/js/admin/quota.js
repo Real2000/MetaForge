@@ -24,15 +24,25 @@ export async function render(el) {
     </div>
   </div>
   <div class="card" style="margin-top:14px;padding:14px 18px">
-    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-      <h3 style="margin:0">🧮 ${t('计费对账（单价 × 用量 = 应收）')}</h3>
-      <input class="input" id="recMonth" type="month" style="width:150px;margin-left:auto">
+    <h3 style="margin:0 0 10px">🧮 ${t('计费对账（单价 × 用量 = 应收）')}</h3>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+      <input class="input" id="recMonth" type="month" style="width:150px">
       <button class="btn" id="recBtn">${t('刷新')}</button>
     </div>
-    <div id="recGate" class="grid-4" style="margin:12px 0"></div>
-    <div class="table-wrap"><table class="tbl"><thead><tr>
-      <th>${t('模型')}</th><th>${t('调用')}</th><th>${t('输入/输出 tokens')}</th><th>${t('单价（元/千Token）')}</th><th>${t('应收')}</th><th>${t('账面')}</th><th>${t('误差')}</th>
-    </tr></thead><tbody id="recTb"></tbody></table></div>
+    <div id="recGate" class="grid-4" style="margin-bottom:12px"></div>
+    <div class="table-wrap"><table class="tbl">
+      <thead><tr><th>${t('模型')}</th><th>${t('调用')}</th><th>${t('输入 / 输出 Tokens')}</th><th>${t('单价（输入/输出）')}</th><th>${t('应收')}</th><th>${t('账面')}</th><th>${t('差异')}</th></tr></thead>
+      <tbody id="recTb"></tbody>
+    </table></div>
+  </div>
+  <div class="card" style="margin-top:14px;padding:14px 18px">
+    <h3 style="margin:0 0 10px">📊 ${t('配额池化策略')} <span class="sub">${t('周期 × 主体 × 资源 配额策略管理')}</span>
+      <button class="btn sm primary" id="newPolicy" style="margin-left:8px">＋ ${t('新增策略')}</button>
+    </h3>
+    <div class="table-wrap"><table class="tbl">
+      <thead><tr><th>${t('周期')}</th><th>${t('主体')}</th><th>${t('资源')}</th><th>${t('限额')}</th><th>${t('模式')}</th><th>${t('状态')}</th><th>${t('操作')}</th></tr></thead>
+      <tbody id="policyBody"></tbody>
+    </table></div>
   </div>`;
 
   function fmtMoney(n) { return '¥' + (Number(n) || 0).toFixed(4); }
@@ -96,6 +106,74 @@ export async function render(el) {
     } catch (e) { toast(e.message, 'err'); }
   }
 
+  // P1 配额池化策略
+  async function loadPolicies() {
+    let rows;
+    try { rows = (await api('/quota/policies')).data; } catch { return; }
+    el.querySelector('#policyBody').innerHTML = rows.map(p => `
+      <tr>
+        <td><span class="tag blue">${esc(p.period)}</span></td>
+        <td>${esc(p.subject)}</td>
+        <td>${esc(p.resource)}</td>
+        <td>${p.limit_value === 0 ? t('不限') : fmt(p.limit_value)}</td>
+        <td>${p.mode === 'shared' ? t('共享池') : t('专用')}</td>
+        <td>${p.enabled ? `<span class="tag green">${t('启用')}</span>` : `<span class="tag gray">${t('停用')}</span>`}</td>
+        <td>
+          <button class="btn sm" data-editp="${p.id}">${t('编辑')}</button>
+          <button class="btn sm" style="color:#dc2626" data-delp="${p.id}">${t('删除')}</button>
+        </td>
+      </tr>`).join('') || `<tr><td colspan="7" class="empty">${t('暂无策略')}</td></tr>`;
+  }
+
+  function openPolicy(editRow) {
+    const p = editRow || { period: 'MONTH', subject: 'USER', resource: 'ALL', limit_value: 0, mode: 'shared', enabled: 1 };
+    modal({
+      title: editRow ? `${t('编辑策略')}` : `＋ ${t('新增策略')}`,
+      body: `
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
+          <div><label>${t('周期')}</label><select class="input" id="pPeriod">
+            ${['DAY','HOUR','WEEK','MONTH','QUARTER'].map(v => `<option value="${v}" ${p.period === v ? 'selected' : ''}>${v}</option>`).join('')}
+          </select></div>
+          <div><label>${t('主体')}</label><select class="input" id="pSubject">
+            <option value="USER" ${p.subject === 'USER' ? 'selected' : ''}>${t('用户')}</option>
+            <option value="PLATFORM" ${p.subject === 'PLATFORM' ? 'selected' : ''}>${t('平台')}</option>
+          </select></div>
+          <div><label>${t('资源')}</label><select class="input" id="pResource">
+            <option value="ALL" ${p.resource === 'ALL' ? 'selected' : ''}>${t('全部')}</option>
+            <option value="MODEL_CONFIG" ${p.resource === 'MODEL_CONFIG' ? 'selected' : ''}>${t('模型配置')}</option>
+            <option value="HARNESS" ${p.resource === 'HARNESS' ? 'selected' : ''}>${t('沙箱')}</option>
+          </select></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
+          <div><label>${t('限额（0=不限）')}</label><input class="input" id="pLimit" type="number" min="0" step="1000" value="${p.limit_value || 0}"></div>
+          <div><label>${t('模式')}</label><select class="input" id="pMode">
+            <option value="shared" ${p.mode === 'shared' ? 'selected' : ''}>${t('共享池')}</option>
+            <option value="dedicated" ${p.mode === 'dedicated' ? 'selected' : ''}>${t('专用')}</option>
+          </select></div>
+        </div>
+        <div style="margin-top:10px"><label><input type="checkbox" id="pEnabled" ${p.enabled ? 'checked' : ''}> ${t('启用')}</label></div>`,
+      foot: `<button class="btn" data-cancel>${t('取消')}</button><button class="btn primary" data-save>${t('保存')}</button>`,
+      onMask(mask, close) {
+        mask.querySelector('[data-cancel]').onclick = close;
+        mask.querySelector('[data-save]').onclick = async () => {
+          const body = {
+            period: mask.querySelector('#pPeriod').value,
+            subject: mask.querySelector('#pSubject').value,
+            resource: mask.querySelector('#pResource').value,
+            limit_value: Math.max(0, Math.floor(+mask.querySelector('#pLimit').value || 0)),
+            mode: mask.querySelector('#pMode').value,
+            enabled: mask.querySelector('#pEnabled').checked,
+          };
+          try {
+            if (editRow) await api(`/quota/policies/${editRow.id}`, { method: 'PUT', body });
+            else await api('/quota/policies', { method: 'POST', body });
+            close(); toast(t('已保存')); loadPolicies();
+          } catch (e) { toast(e.message, 'err'); }
+        };
+      },
+    });
+  }
+
   function openSet(username) {
     const r = report.rows.find(x => x.username === username);
     modal({
@@ -147,5 +225,22 @@ export async function render(el) {
   el.querySelector('#recMonth').value = `${now2.getFullYear()}-${String(now2.getMonth() + 1).padStart(2, '0')}`;
   el.querySelector('#recBtn').onclick = loadReconcile;
   el.querySelector('#recMonth').onchange = loadReconcile;
+  // P1 配额池化策略
+  el.querySelector('#newPolicy').onclick = () => openPolicy();
+  el.querySelector('#policyBody').addEventListener('click', async e => {
+    const btn = e.target.closest('[data-editp],[data-delp]');
+    if (!btn) return;
+    if (btn.dataset.editp) {
+      let rows; try { rows = (await api('/quota/policies')).data; } catch { return; }
+      const p = rows.find(x => x.id === +btn.dataset.editp);
+      if (p) openPolicy(p);
+    }
+    if (btn.dataset.delp) {
+      if (!(await confirmBox(t('确定删除该配额策略？')))) return;
+      try { await api(`/quota/policies/${btn.dataset.delp}`, { method: 'DELETE' }); toast(t('已删除')); loadPolicies(); }
+      catch (e) { toast(e.message, 'err'); }
+    }
+  });
+  await loadPolicies();
   await loadReconcile();
 }

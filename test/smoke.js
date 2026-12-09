@@ -9308,6 +9308,24 @@ print('PY_OK')
       const fe = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'admin', 'security.js'), 'utf8');
       assert.ok(fe.includes('loadLoginRisk') && fe.includes('loadRiskTimeline') && fe.includes('loadCompliance'), '安全合规页必须挂载三张新卡片的数据加载');
     });
+    // 2026-12-09 P1 事件中心 + 配额池化（对标 KYMO 补齐）
+    await t('P1 事件中心 + 配额池化：事件定义 CRUD + Webhook 投递 + 配额策略 CRUD', () => {
+      const ev = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'routes', 'events.js'), 'utf8');
+      assert.ok(ev.includes('router.get(\'/\'') && ev.includes('router.post(\'/\''), '事件中心必须有列表 + 新增 API');
+      assert.ok(ev.includes('router.post(\'/:id/test\''), '事件中心必须有手动触发测试 API（验证 webhook 可达性）');
+      assert.ok(ev.includes('event_deliveries'), '事件中心必须记录投递结果（event_deliveries 表）');
+      const qt = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'routes', 'quota.js'), 'utf8');
+      assert.ok(qt.includes('router.get(\'/policies\''), '配额路由必须有策略列表 API');
+      assert.ok(qt.includes('router.post(\'/policies\''), '配额路由必须有新增策略 API');
+      assert.ok(qt.includes('DAY') && qt.includes('QUARTER'), '配额策略必须支持五周期（KYMO 治理模型）');
+      const fe = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'admin', 'quota.js'), 'utf8');
+      assert.ok(fe.includes('loadPolicies') && fe.includes('openPolicy'), '配额管理页必须挂载策略卡片');
+      const fev = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'admin', 'events.js'), 'utf8');
+      assert.ok(fev.includes('loadDeliveries'), '事件中心页必须挂载投递记录加载');
+      const app = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'app.js'), 'utf8');
+      assert.ok(app.includes('/admin/events'), 'app.js 必须注册事件中心路由');
+      assert.ok(app.includes('事件中心'), 'app.js 侧边栏必须有事件中心入口');
+    });
   }
 
   console.log('【D1-2】专家团式并行编排 V1（任务图校验 / 拓扑分层 / 并发执行 / 单节点重跑）');
