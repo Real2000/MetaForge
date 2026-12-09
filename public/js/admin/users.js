@@ -89,7 +89,7 @@ export async function render(el) {
   </div>
   <div class="card">
     <div class="table-wrap"><table class="tbl">
-      <thead><tr><th>${t('用户')}</th><th>${t('部门')}</th><th>${t('状态')}</th><th>${t('用量 / 配额')}</th><th>${t('创建时间')}</th><th style="width:230px">${t('操作')}</th></tr></thead>
+      <thead><tr><th>${t('用户')}</th><th>${t('租户')}</th><th>${t('部门')}</th><th>${t('状态')}</th><th>${t('用量 / 配额')}</th><th>${t('创建时间')}</th><th style="width:230px">${t('操作')}</th></tr></thead>
       <tbody id="tbody"></tbody>
     </table></div>
   </div>`;
@@ -220,8 +220,8 @@ export async function render(el) {
 
   function renderTable() {
     const shown = list.filter(u =>
-      !kw || u.username.includes(kw) || (u.nickname || '').includes(kw) || (u.dept || '').includes(kw));
-    if (!shown.length) { tbody.innerHTML = `<tr><td colspan="6" class="empty">${t('没有匹配的用户')}</td></tr>`; return; }
+      !kw || u.username.includes(kw) || (u.nickname || '').includes(kw) || (u.dept || '').includes(kw) || (u.tenant_name || '').includes(kw));
+    if (!shown.length) { tbody.innerHTML = `<tr><td colspan="7" class="empty">${t('没有匹配的用户')}</td></tr>`; return; }
     tbody.innerHTML = shown.map(u => {
       const isSelf = u.username === me.username;
       const unlimited = !u.quota_total;
@@ -240,6 +240,7 @@ export async function render(el) {
             </div>
           </div>
         </td>
+        <td style="color:var(--text-3);font-size:12px">${esc(u.tenant_name || '#' + (u.tenant_id || 1))}</td>
         <td style="color:var(--text-3)">${esc(u.dept || '-')}</td>
         <td>${u.status ? `<span class="tag green">${t('启用')}</span>` : `<span class="tag red">${t('已停用')}</span>`}</td>
         <td>

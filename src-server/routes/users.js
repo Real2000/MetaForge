@@ -56,11 +56,14 @@ const PROFILE_COLS = 'id, username, nickname, role, dept, dept_id, status, must_
 
 router.get('/', (req, res) => {
   const tid = scopedTenantId(req);
+  // 2026-12-09 多租户可辨识：列表附租户名（平台超管跨租户视角下用户分不清账号归属——
+  // qimo_admin 删不掉实为「另一租户唯一管理员」保护，但界面无租户列导致困惑）
+  const TN = '(SELECT name FROM tenants WHERE id=users.tenant_id) AS tenant_name';
   let rows;
   if (tid == null) {
-    rows = dal.q(`SELECT ${PROFILE_COLS} FROM users ORDER BY tenant_id, role='admin' DESC, id`);
+    rows = dal.q(`SELECT ${PROFILE_COLS}, ${TN} FROM users ORDER BY tenant_id, role='admin' DESC, id`);
   } else {
-    rows = dal.q(`SELECT ${PROFILE_COLS} FROM users WHERE tenant_id=? ORDER BY role='admin' DESC, id`, [tid]);
+    rows = dal.q(`SELECT ${PROFILE_COLS}, ${TN} FROM users WHERE tenant_id=? ORDER BY role='admin' DESC, id`, [tid]);
   }
   res.json({ code: 0, data: rows });
 });
@@ -105,9 +108,14 @@ router.put('/:id', (req, res) => {
   if (isSelf && newRole !== target.role) return res.json({ code: 400, msg: '不能变更自己的角色' });
   if (isSelf && newStatus === 0) return res.json({ code: 400, msg: '不能停用自己的账号' });
   // MT-08：本租户至少保留一名可用管理员
+  // 2026-12-09 文案升级：带上租户真名与操作路径——多租户下用户看不出账号归属，
+  // 「至少保留一名可用管理员」会被误读为「我这个租户还有 admin，凭什么拦」。
   if (target.role === 'admin' && (newRole !== 'admin' || newStatus === 0)) {
     const others = dal.getq("SELECT COUNT(*) c FROM users WHERE role='admin' AND status=1 AND id != ? AND tenant_id=?", [target.id, target.tenant_id || 1]).c;
-    if (others === 0) return res.json({ code: 400, msg: '该租户至少需要保留一名可用管理员' });
+    if (others === 0) {
+      const tRow = dal.getq('SELECT name FROM tenants WHERE id=?', [target.tenant_id || 1]);
+      return res.json({ code: 400, msg: `${target.username} 是租户「${tRow ? tRow.name : '#' + (target.tenant_id || 1)}」的唯一可用管理员，不能降级或停用；请先为该租户新增一名管理员` });
+    }
   }
   // MT-08：平台超管标记变更——仅平台超管可操作，且平台至少保留一名平台超管
   let newPAdmin = target.platform_admin;
@@ -153,7 +161,10 @@ router.delete('/:id', (req, res) => {
   if (target.id === req.user.id) return res.json({ code: 400, msg: '不能删除自己的账号' });
   if (target.role === 'admin') {
     const others = dal.getq("SELECT COUNT(*) c FROM users WHERE role='admin' AND status=1 AND id != ? AND tenant_id=?", [target.id, target.tenant_id || 1]).c;
-    if (others === 0) return res.json({ code: 400, msg: '该租户至少需要保留一名可用管理员' });
+    if (others === 0) {
+      const tRow = dal.getq('SELECT name FROM tenants WHERE id=?', [target.tenant_id || 1]);
+      return res.json({ code: 400, msg: `${target.username} 是租户「${tRow ? tRow.name : '#' + (target.tenant_id || 1)}」的唯一可用管理员，无法删除；如需清理该租户：先为其新增一名管理员，或在「租户与平台运维」中停用该租户` });
+    }
   }
   if (target.platform_admin === 1) {
     const others = dal.getq("SELECT COUNT(*) c FROM users WHERE COALESCE(platform_admin,0)=1 AND status=1 AND id != ?", [target.id]).c;

@@ -9285,6 +9285,16 @@ print('PY_OK')
       assert.ok(!dev.includes("href=\"${esc(latest.url"), '版本卡片不得渲染 latest.url 下载链接（会形成第二个下载入口）');
       assert.ok(dev.includes('请使用上方「安装客户端（Mac）」卡片中的下载按钮'), '版本卡片应保留指向安装卡片的指引文案');
     });
+    // 2026-12-09 多租户可辨识：用户实测「qimo_admin 也是管理员为什么不能删」——根因是它属于
+    // 另一租户（期末）且是唯一管理员，但列表无租户列、报错文案看不出归属。此守卫防回退。
+    await t('多租户可辨识：用户列表带租户名 + 最后管理员报错文案注明租户与出路', () => {
+      const us = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'routes', 'users.js'), 'utf8');
+      assert.ok(us.includes('AS tenant_name'), '用户列表 API 必须返回 tenant_name（前端无此列则跨租户无法辨识）');
+      assert.ok(/的唯一可用管理员，无法删除/.test(us), '删除最后管理员的报错必须注明租户真名（防用户误读为「本租户还有 admin 凭什么拦」）');
+      assert.ok(/的唯一可用管理员，不能降级或停用/.test(us), '停用/降级最后管理员的报错必须注明租户真名与操作路径');
+      const fe = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'admin', 'users.js'), 'utf8');
+      assert.ok(fe.includes('u.tenant_name'), '用户管理表格必须渲染租户列');
+    });
   }
 
   console.log('【D1-2】专家团式并行编排 V1（任务图校验 / 拓扑分层 / 并发执行 / 单节点重跑）');
