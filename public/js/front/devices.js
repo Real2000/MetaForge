@@ -299,9 +299,9 @@ export async function render(box) {
         ${latest.mandatory ? `<span class="tag red">${t('强制更新')}</span>` : ''}
         <span style="font-size:12px;color:var(--text-3)">${esc(latest.platform || 'any')}/${esc(latest.arch || 'any')} · ${esc(latest.channel || 'stable')}</span>
         <span style="font-size:12px;color:var(--text-3)">${esc((latest.notes || '').slice(0, 80))}</span>
-        <a class="btn sm" href="${esc(latest.url || '/api/localbridge/installer')}">⬇️ ${t('下载')}</a>
       </div>
-      <p style="font-size:12px;color:var(--text-3);margin-top:10px;line-height:1.7">${t('助手（本地桥）启动后会自动比对版本、校验包完整性并原子替换，成功后自动重启生效；更新结果可在后台「桌面端升级」页查看。')}</p>`;
+      <!-- 2026-12-09 下载入口收敛：版本卡片不再放重复的「下载」按钮，下载统一走上方的「安装客户端（Mac）」卡片 -->
+      <p style="font-size:12px;color:var(--text-3);margin-top:10px;line-height:1.7">${t('安装或更新安装包，请使用上方「安装客户端（Mac）」卡片中的下载按钮（.dmg 主包 / .zip 备用）。')}<br>${t('助手（本地桥）启动后会自动比对版本、校验包完整性并原子替换，成功后自动重启生效；更新结果可在后台「桌面端升级」页查看。')}</p>`;
     } catch (e) {
       el.innerHTML = `<div style="padding:12px;color:var(--danger,#dc2626);font-size:13px">${esc(e.message)}</div>`;
     }

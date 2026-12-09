@@ -9269,7 +9269,7 @@ print('PY_OK')
       const build = fs.readFileSync(path.join(__dirname, '..', 'local-bridge', 'build-installer.sh'), 'utf8');
       assert.ok(/APP_NAME="MetaForge"/.test(build), 'build 脚本 APP_NAME 必须为 MetaForge（改名后唯一事实源）');
       assert.ok(!build.includes('APP_NAME="TeleAgent'), 'build 脚本不得残留旧 App 名');
-      assert.ok(/codesign --force --sign -/.test(build), 'build 必须做 ad-hoc 签名（防清理软件误删+稳定 TCC 身份）');
+      assert.ok(/codesign --force[^\n]*--sign -/.test(build), 'build 必须做 ad-hoc 签名（防清理软件误删+稳定 TCC 身份）');
       assert.ok(/AP_PLATFORM_URL="\$PLATFORM_URL" exec/.test(build), 'launcher 必须把平台地址传给壳');
       const lbRoute = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'routes', 'localbridge.js'), 'utf8');
       assert.ok(lbRoute.includes("'MetaForge.zip'") && lbRoute.includes("'MetaForge.dmg'"), '服务端 installer API 文件名必须为 MetaForge.*');
@@ -9277,6 +9277,13 @@ print('PY_OK')
       assert.ok(dev.includes("'MetaForge.zip'") && dev.includes("'MetaForge.dmg'"), '前端下载文件名必须为 MetaForge.*（与服务端一致）');
       const bsrc = fs.readFileSync(path.join(__dirname, '..', 'local-bridge', 'bridge.js'), 'utf8');
       assert.ok(/BRIDGE_VERSION = '1\.0\.7'/.test(bsrc), 'bridge.js 版本必须 1.0.7（版本单一事实源）');
+    });
+    // 2026-12-09 下载入口收敛：用户实测反馈「页面上有两个下载入口」——版本卡片里的「下载」
+    // 按钮与上方安装卡片的下载按钮功能完全重复，已移除；此守卫防止未来迭代把重复入口加回来。
+    await t('下载入口唯一性：版本卡片不得再出现下载按钮（收敛到「安装客户端」卡片）', () => {
+      const dev = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'front', 'devices.js'), 'utf8');
+      assert.ok(!dev.includes("href=\"${esc(latest.url"), '版本卡片不得渲染 latest.url 下载链接（会形成第二个下载入口）');
+      assert.ok(dev.includes('请使用上方「安装客户端（Mac）」卡片中的下载按钮'), '版本卡片应保留指向安装卡片的指引文案');
     });
   }
 

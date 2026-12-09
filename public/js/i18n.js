@@ -561,6 +561,8 @@ const EN = {
   '一键锁屏清剪贴板': 'Lock & Clear Clipboard',
   // devices.js 安装引导 / 配对码 / 一键创建反馈补充
   '安装 MetaForge 客户端后，打开即是完整平台（对话/工作台/我的设备，登录一次免登录）；AI 可在您的授权下操作本机（白名单）：创建文件夹、打开应用、发送通知，操作前均需您在对话中逐次确认。': 'After installing the MetaForge client, the main window is the full platform (chat / workbench / devices, stay logged in after first login); AI can operate this Mac under your authorization (whitelist): create folders, open apps, send notifications, each requiring your confirmation in chat.',
+  '安装或更新安装包，请使用上方「安装客户端（Mac）」卡片中的下载按钮（.dmg 主包 / .zip 备用）。': 'To install or update, use the download buttons in the "Install client (Mac)" card above (.dmg primary / .zip backup).',
+  '助手（本地桥）启动后会自动比对版本、校验包完整性并原子替换，成功后自动重启生效；更新结果可在后台「桌面端升级」页查看。': 'After launch the daemon (local bridge) checks the version automatically, verifies package integrity and replaces atomically, then restarts to take effect; update results are visible on the admin "Desktop upgrades" page.',
   '支持 Windows 后续版本': 'Windows support coming later',
   '下载安装包（Mac .dmg）': 'Download installer (Mac .dmg)',
   '客户端首次打开会要求输入配对码；点击下方生成（120 秒内有效，一次性）': 'On first launch the client asks for a pairing code; generate one below (valid for 120s, one-time use)',
