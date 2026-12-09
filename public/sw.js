@@ -11,7 +11,7 @@
  *   （即任何会被 STATIC_CACHE 缓存的资源变更），发版前必须 bump SW_VERSION，否则用户端拿旧缓存。
  * 提交前自检：git diff --name-only HEAD~1 | grep -E '^public/(js|css|vendor|sw\.js|index\.html)' 命中则必须改本常量。
  */
-const SW_VERSION = 'm5-v13'; // 2026-12-08 bump13：客户端壳对齐 TeleAgent 三件套——侧边栏收起（64px 图标栏）/会话任务分组折叠/PWA 桌面窗口形态（WCO）
+const SW_VERSION = 'm5-v14'; // 2026-12-08 bump14：WCO 标题条避让窗口按钮（left: env(titlebar-area-x)，macOS 红绿灯在左上）
 const STATIC_CACHE = `ap-static-${SW_VERSION}`;
 const NEVER_CACHE = [/^\/api\//, /\/sse/, /\/stream/, /\/files\/download/, /\?[^\s]*download/];
 

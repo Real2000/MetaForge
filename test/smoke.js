@@ -1435,11 +1435,21 @@ function t(name, fn) {
     // A·桌面端窗口形态：manifest WCO 优先 + 壳层预留标题条（env titlebar-area）+ 左上 App 名
     assert.ok(Array.isArray(manifest.display_override) && manifest.display_override[0] === 'window-controls-overlay', 'manifest 应 WCO 优先、standalone 兜底');
     assert.ok(css.includes('display-mode: window-controls-overlay') && css.includes('env(titlebar-area-height'), 'WCO 模式应预留标题条（防窗口按钮遮挡顶栏）');
+    assert.ok(css.includes('left: env(titlebar-area-x'), 'WCO 标题条必须用 titlebar-area-x 定位避让窗口按钮（macOS 红绿灯在左上，写死 left:0 会被压住）');
     assert.ok(appjs.includes('mountWcoTitle') && css.includes('.wco-title'), 'WCO 标题条应挂载（仅安装后的桌面应用显示）');
     // i18n：新增词条中英双语对照
     assert.ok(i18n.includes("'收起侧边栏': 'Collapse sidebar'") && i18n.includes("'近 7 天': 'Last 7 Days'"), '新增词条应有英文对照');
-    // sw 缓存版本必须 bump（静态变更必须失效旧缓存）
-    assert.ok(sw.includes('m5-v13'), 'sw.js 应 bump 到 m5-v13');
+    // sw 缓存版本必须 bump（静态变更必须失效旧缓存）；断言用「≥ 起始版本」正则而非写死号——后续批次 bump 无需回改守卫
+    assert.ok(/m5-v(1[3-9]|[2-9]\d)/.test(sw), 'sw.js 版本必须 ≥ m5-v13（三件套批次起已 bump）');
+  });
+  // 2026-12-08 WCO 实装验收补丁：标题条 left:0 在 macOS 被红绿灯压住 → 改用 env(titlebar-area-x)。
+  // 独立守卫（不并入上块），保证「titlebar-area-x 定位」这个 macOS 专属坑有专属锚点，防回退。
+  await t('WCO 标题条避让：必须用 env(titlebar-area-x) 定位（macOS 红绿灯左上实锤锚）', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'css', 'app.css'), 'utf8');
+    assert.ok(/left:\s*env\(titlebar-area-x/.test(css), '标题条 left 必须取 env(titlebar-area-x)（窗口按钮安全区）');
+    assert.ok(!/\.wco-title\s*\{[^}]*left:\s*0/.test(css), '.wco-title 不得写死 left:0（macOS 上会被红绿灯压住）');
+    const sw = fs.readFileSync(path.join(__dirname, '..', 'public', 'sw.js'), 'utf8');
+    assert.ok(/m5-v(1[4-9]|[2-9]\d)/.test(sw), 'sw.js 版本必须 ≥ m5-v14（标题条避让补丁起已 bump）');
   });
   // 2026-12-08 生产实锤：upsertCheckpoint 的 created_at 占位符缺参数（7列6槽只传5参）——
   // PG 生产 INSERT 报错被 ckSave 静默吞掉，P1-6 断网续跑与「会话运行中」判定双双失效；

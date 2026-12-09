@@ -85,7 +85,10 @@ button { font-family: inherit; }
  * 安装为桌面应用（Chrome/Edge）后系统窗口按钮（—□×）浮于应用右上：壳层用 env(titlebar-area-*)
  * 预留标题条高度，避免顶栏控件被窗口按钮遮挡；标题条 pointer-events:none——非交互区域天然可拖拽移窗。
  * media query 仅 WCO 显示模式命中，普通浏览器/移动端/嵌入模式零影响。 */
-.wco-title { display: none; position: fixed; top: 0; left: 0; width: env(titlebar-area-width, 100%); height: env(titlebar-area-height, 34px); align-items: center; padding: 0 14px; font-size: 12px; font-weight: 600; letter-spacing: .3px; color: var(--text-2); pointer-events: none; user-select: none; z-index: 210; }
+/* WCO 标题条：titlebar-area-x/y/width/height 圈出「未被窗口按钮占据」的安全区——
+   macOS 红绿灯浮在左上（x≈78px），Windows 按钮在右上（x=0）。标题条用 titlebar-area-x 定位
+   才能在两端都避开窗口按钮；写死 left:0 会在 macOS 上被红绿灯压住。 */
+.wco-title { display: none; position: fixed; top: env(titlebar-area-y, 0px); left: env(titlebar-area-x, 0px); width: env(titlebar-area-width, 100%); height: env(titlebar-area-height, 34px); align-items: center; padding: 0 14px; font-size: 12px; font-weight: 600; letter-spacing: .3px; color: var(--text-2); pointer-events: none; user-select: none; z-index: 210; }
 @media (display-mode: window-controls-overlay) {
   html:not(.embed) .layout { padding-top: env(titlebar-area-height, 34px); }
   html:not(.embed) .wco-title { display: flex; }
