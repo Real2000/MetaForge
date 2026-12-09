@@ -9295,6 +9295,19 @@ print('PY_OK')
       const fe = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'admin', 'users.js'), 'utf8');
       assert.ok(fe.includes('u.tenant_name'), '用户管理表格必须渲染租户列');
     });
+    // 2026-12-09 P0 安全增强（对标 KYMO 补齐）：IP 归属地 / 风险时间线 / 合规报告三件套。
+    await t('P0 安全增强：IP 归属地离线库 + 风险时间线四路聚合 + 合规报告哈希链自检', () => {
+      const ipr = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'lib', 'ip-region.js'), 'utf8');
+      assert.ok(ipr.includes('function ipRegion'), '必须提供 ipRegion 离线解析函数（零外部依赖）');
+      assert.ok(ipr.includes('SEGMENTS'), '必须内嵌 IP 段表（离线可用，生产 ECS 无网络依赖）');
+      const sec = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'routes', 'security.js'), 'utf8');
+      assert.ok(sec.includes("router.get('/login-risk'"), '必须有登录风控 API（登录失败 + IP 归属地）');
+      assert.ok(sec.includes('router.get(\'/risk-timeline\''), '必须有风险事件时间线 API（四路聚合）');
+      assert.ok(sec.includes('router.get(\'/compliance-report\''), '必须有合规报告 API（区间聚合 + CSV 导出）');
+      assert.ok(sec.includes('hashChain'), '合规报告必须含哈希链自检（SEC-11 防篡改链完整性）');
+      const fe = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'admin', 'security.js'), 'utf8');
+      assert.ok(fe.includes('loadLoginRisk') && fe.includes('loadRiskTimeline') && fe.includes('loadCompliance'), '安全合规页必须挂载三张新卡片的数据加载');
+    });
   }
 
   console.log('【D1-2】专家团式并行编排 V1（任务图校验 / 拓扑分层 / 并发执行 / 单节点重跑）');

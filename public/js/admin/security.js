@@ -36,6 +36,34 @@ export async function render(el) {
       </table></div>
     </div>
     <div class="card" style="margin-top:16px">
+      <h3>🧭 ${t('风险事件时间线')} <span class="sub">${t('安全事件 + 审计风险操作 + 登录失败 四路聚合，按时间倒序')}</span>
+        <button class="btn sm" id="tlRefresh" style="margin-left:8px">🔄 ${t('刷新')}</button>
+      </h3>
+      <div class="table-wrap"><table class="tbl">
+        <thead><tr><th>${t('时间')}</th><th>${t('类型')}</th><th>${t('来源')}</th><th>${t('详情')}</th></tr></thead>
+        <tbody id="tlBody"></tbody>
+      </table></div>
+    </div>
+    <div class="grid-2" style="margin-top:16px;align-items:start">
+      <div class="card">
+        <h3>🔑 ${t('登录风控')} <span class="sub">${t('最近登录失败与 IP 归属地（离线解析）')}</span></h3>
+        <div class="table-wrap"><table class="tbl">
+          <thead><tr><th>${t('时间')}</th><th>${t('账号')}</th><th>IP / 归属地</th><th>${t('失败次数')}</th></tr></thead>
+          <tbody id="lrBody"></tbody>
+        </table></div>
+      </div>
+      <div class="card">
+        <h3>📋 ${t('合规报告')} <span class="sub">${t('审计 / 敏感词 / PII / 登录失败 聚合 + 哈希链自检')}</span></h3>
+        <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+          <input class="input" type="date" id="cpFrom" style="width:150px">
+          <span style="color:var(--text-3)">~</span>
+          <input class="input" type="date" id="cpTo" style="width:150px">
+          <a class="btn sm" id="cpCsv" href="#" style="text-decoration:none">📤 ${t('导出 CSV')}</a>
+        </div>
+        <div id="cpSummary" style="font-size:13px;color:var(--text-3);line-height:2"></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
       <h3>${t('词汇管理')}
         <span>
           <button class="btn sm" id="importBtn">📥 ${t('批量导入')}</button>
@@ -187,6 +215,50 @@ export async function render(el) {
       <tr><td style="width:30px">${i + 1}</td><td>${esc(tw.word)}</td><td style="text-align:right"><b style="color:var(--danger)">${tw.hit_count}</b></td></tr>`).join('')
       || `<tr><td class="empty">${t('暂无命中')}</td></tr>`;
     await loadEvents();
+    loadLoginRisk();
+    loadRiskTimeline();
+    loadCompliance();
+  }
+
+  // P0-1 登录风控：最近登录失败 + IP 归属地
+  async function loadLoginRisk() {
+    let rows;
+    try { rows = (await api('/security/login-risk')).data; } catch { return; }
+    el.querySelector('#lrBody').innerHTML = rows.map(r => `
+      <tr>
+        <td style="color:var(--text-3);font-size:12px;white-space:nowrap">${esc((r.last_attempt || '').slice(0, 16))}</td>
+        <td>${esc(r.username)}</td>
+        <td style="font-size:12px"><span style="font-family:monospace">${esc(r.ip || '-')}</span> <span style="color:var(--text-3)">${esc(r.region || '')}</span></td>
+        <td>${r.locked_until ? `<span class="tag red">${t('已锁定')}</span>` : `<b style="color:var(--danger)">${r.attempts}</b>`}</td>
+      </tr>`).join('') || `<tr><td colspan="4" class="empty">${t('暂无登录失败记录')}</td></tr>`;
+  }
+
+  // P0-2 风险事件时间线：四路聚合
+  async function loadRiskTimeline() {
+    let rows;
+    try { rows = (await api('/security/risk-timeline?limit=60')).data; } catch { return; }
+    const SEV = { high: 'red', mid: 'orange' };
+    el.querySelector('#tlBody').innerHTML = rows.map(r => `
+      <tr>
+        <td style="color:var(--text-3);font-size:12px;white-space:nowrap">${esc((r.time || '').slice(0, 16))}</td>
+        <td><span class="tag ${SEV[r.severity] || 'gray'}">${esc(r.type)}</span></td>
+        <td style="font-size:12px;color:var(--text-3)">${esc(r.source)}</td>
+        <td style="font-size:12px;max-width:480px;word-break:break-all">${esc(r.detail || '-')}</td>
+      </tr>`).join('') || `<tr><td colspan="4" class="empty">${t('暂无风险事件')}</td></tr>`;
+  }
+
+  // P0-3 合规报告：区间聚合 + 哈希链自检 + CSV 导出
+  async function loadCompliance() {
+    let d;
+    try { d = (await api('/security/compliance-report')).data; } catch { return; }
+    const chain = d.hashChain.ok ? `✅ ${t('哈希链自检通过')}（${d.hashChain.checked} 条）` : `⚠️ ${t('哈希链自检未通过')}（${d.hashChain.checked} 条）`;
+    el.querySelector('#cpSummary').innerHTML = `
+      <div>${t('审计操作总数')}：<b>${d.auditTotal}</b> ${t('条')}　·　${t('敏感词总命中')}：<b>${d.wordHits}</b>　·　${t('登录失败')}：<b>${d.loginFails}</b> ${t('次')}</div>
+      <div>${t('操作分布')}：${d.auditByAction.slice(0, 6).map(a => `${esc(a.action)} ${a.c}`).join(' · ') || '-'}</div>
+      <div>${t('安全事件')}：${d.secEvents.map(s => `${esc(s.type)} ${s.c}`).join(' · ') || '-'}　·　${chain}</div>`;
+    // CSV 导出：带区间参数
+    const from = el.querySelector('#cpFrom').value, to = el.querySelector('#cpTo').value;
+    el.querySelector('#cpCsv').href = `/api/security/compliance-report?format=csv${from ? `&from=${encodeURIComponent(from)}` : ''}${to ? `&to=${encodeURIComponent(to)}` : ''}`;
   }
 
   async function loadEvents() {
@@ -212,6 +284,9 @@ export async function render(el) {
   }
 
   el.querySelector('#evRefresh').onclick = loadEvents;
+  el.querySelector('#tlRefresh').onclick = () => { loadRiskTimeline(); loadLoginRisk(); };
+  el.querySelector('#cpFrom').onchange = loadCompliance;
+  el.querySelector('#cpTo').onchange = loadCompliance;
 
   async function loadWords() {
     const kw = el.querySelector('#w_kw').value.trim();
