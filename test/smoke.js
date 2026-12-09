@@ -9252,6 +9252,32 @@ print('PY_OK')
       assert.ok(bsrc.includes('allowedOps(opts.tier)'), 'bridge.js runOp 应按 tier 二次校验');
       assert.ok(bsrc.includes('doBackup'), 'bridge.js 应实现写前备份');
     });
+
+    // v1.0.7 客户端融合（2026-12-09）：主窗=完整平台、副窗=桥接状态、App 改名 MetaForge。
+    // 用户原始诉求：安装后打开必须是完整平台客户端，而不是只读状态壳——此块是防回退锚。
+    await t('v1.0.7: 客户端融合 —— 壳主窗口必须加载平台 URL（完整平台客户端形态）', () => {
+      const swift = fs.readFileSync(path.join(__dirname, '..', 'local-bridge', 'shell.swift'), 'utf8');
+      assert.ok(swift.includes('AP_PLATFORM_URL'), '壳必须读 AP_PLATFORM_URL（私有化可配，禁止写死面板地址为主窗）');
+      assert.ok(/let platformURL = URL\(string:.*AP_PLATFORM_URL/.test(swift), '主窗 platformURL 必须来源于环境变量');
+      assert.ok(swift.includes('WebWindow(url: platformURL'), '主窗口必须用 platformURL 创建（打开即完整平台）');
+      assert.ok(swift.includes('panelURL'), '副窗（桥接状态面板）URL 应独立保留');
+      assert.ok(/WebWindow\(url: panelURL/.test(swift), '副窗必须用面板地址创建（主/副窗不能互串）');
+      assert.ok(swift.includes('桥接状态面板'), '壳必须有桥接状态面板菜单入口');
+      assert.ok(swift.includes('createWebViewWith'), '壳必须拦截新窗口请求（外链走系统浏览器）');
+    });
+    await t('v1.0.7: 客户端融合 —— App 改名 MetaForge 与安装包全链路一致', () => {
+      const build = fs.readFileSync(path.join(__dirname, '..', 'local-bridge', 'build-installer.sh'), 'utf8');
+      assert.ok(/APP_NAME="MetaForge"/.test(build), 'build 脚本 APP_NAME 必须为 MetaForge（改名后唯一事实源）');
+      assert.ok(!build.includes('APP_NAME="TeleAgent'), 'build 脚本不得残留旧 App 名');
+      assert.ok(/codesign --force --sign -/.test(build), 'build 必须做 ad-hoc 签名（防清理软件误删+稳定 TCC 身份）');
+      assert.ok(/AP_PLATFORM_URL="\$PLATFORM_URL" exec/.test(build), 'launcher 必须把平台地址传给壳');
+      const lbRoute = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'routes', 'localbridge.js'), 'utf8');
+      assert.ok(lbRoute.includes("'MetaForge.zip'") && lbRoute.includes("'MetaForge.dmg'"), '服务端 installer API 文件名必须为 MetaForge.*');
+      const dev = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'front', 'devices.js'), 'utf8');
+      assert.ok(dev.includes("'MetaForge.zip'") && dev.includes("'MetaForge.dmg'"), '前端下载文件名必须为 MetaForge.*（与服务端一致）');
+      const bsrc = fs.readFileSync(path.join(__dirname, '..', 'local-bridge', 'bridge.js'), 'utf8');
+      assert.ok(/BRIDGE_VERSION = '1\.0\.7'/.test(bsrc), 'bridge.js 版本必须 1.0.7（版本单一事实源）');
+    });
   }
 
   console.log('【D1-2】专家团式并行编排 V1（任务图校验 / 拓扑分层 / 并发执行 / 单节点重跑）');

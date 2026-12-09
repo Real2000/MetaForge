@@ -14,7 +14,7 @@ export async function render(box) {
   <div class="grid-2">
     <div class="card" style="padding:22px">
       <h3 style="margin-bottom:6px">📦 ${t('安装客户端（Mac）')}</h3>
-      <p style="color:var(--text-3);font-size:13px;line-height:1.8">${t('安装「TeleAgent 智能体平台助手」后，AI 可在您的授权下操作本机（白名单）：创建文件夹、打开应用、发送通知。操作前均需您在对话中逐次确认。')}<br>${t('支持 Windows 后续版本')}</p>
+      <p style="color:var(--text-3);font-size:13px;line-height:1.8">${t('安装 MetaForge 客户端后，打开即是完整平台（对话/工作台/我的设备，登录一次免登录）；AI 可在您的授权下操作本机（白名单）：创建文件夹、打开应用、发送通知，操作前均需您在对话中逐次确认。')}<br>${t('支持 Windows 后续版本')}</p>
       <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap">
         <!-- BugFix（2026-12-07）：不用 <a download> 直链——安装包未就绪时接口 404，浏览器会把错误
              JSON 存成 installer.json（用户拿到个小文件莫名其妙）；改 fetch 探测+blob 下载，失败给人话提示 -->
@@ -54,7 +54,7 @@ export async function render(box) {
   //（用户实测反馈）；ReadableStream 分块计数实时更新按钮文案。Safari<14.1 等无流式 API 的浏览器
   // 降级为一次性 blob（无进度但功能等价）。
   async function downloadInstaller(fmt) {
-    const FILENAME = fmt === 'zip' ? 'TeleAgent助手.zip' : 'TeleAgent助手.dmg';
+    const FILENAME = fmt === 'zip' ? 'MetaForge.zip' : 'MetaForge.dmg';
     const LABEL = fmt === 'zip' ? t('备用 .zip') : '⬇️ ' + t('下载安装包（Mac .dmg）');
     const btn = box.querySelector(fmt === 'zip' ? '#dlZipBtn' : '#dlDmgBtn');
     if (!btn || btn.disabled) return; // 防重复点击
@@ -148,11 +148,11 @@ export async function render(box) {
   box.querySelector('#installGuideBtn').onclick = () => modal({
     title: `📖 ${t('安装引导（macOS）')}`,
     body: `<div style="font-size:13px;line-height:2;color:var(--text)">
-      ${t('1️⃣ 点击「下载安装包（Mac .dmg）」，得到 TeleAgent助手.dmg')}<br>
-      ${t('2️⃣ 双击打开 dmg → 把 TeleAgent助手.app 拖入旁边的 Applications 文件夹')}<br>
-      ${t('3️⃣ 到「应用程序」打开 TeleAgent助手（首次：右键 → 「打开」绕过未签名提示，仅需一次）')}<br>
-      ${t('4️⃣ 助手将自动安装开机自启（launchd），并弹出配对窗口')}<br>
-      ${t('5️⃣ 回到本页点「生成配对码」，把 6 位数字输入客户端弹窗')}<br>
+      ${t('1️⃣ 点击「下载安装包（Mac .dmg）」，得到 MetaForge.dmg')}<br>
+      ${t('2️⃣ 双击打开 dmg → 把 MetaForge.app 拖入旁边的 Applications 文件夹')}<br>
+      ${t('3️⃣ 到「应用程序」打开 MetaForge（首次：右键 → 「打开」绕过未签名提示，仅需一次）')}<br>
+      ${t('4️⃣ 主窗口即是完整平台（登录后即可对话/用工作台）；后台守护自动开机自启并弹出配对窗口')}<br>
+      ${t('5️⃣ 回到本页点「生成配对码」，把 6 位数字输入客户端弹窗；桥接状态可在菜单「窗口 → 桥接状态面板」随时查看')}<br>
       ${t('6️⃣ 完成 ✅ 之后在对话里对 AI 说「帮我在桌面建个文件夹」试试')}<br><br>
       <span style="color:var(--text-3);font-size:12px">${t('权限边界：客户端仅执行白名单操作（建文件夹/开应用/列目录/发通知），每次高危操作都会在对话中弹确认卡。卸载：双击 dmg 里的「卸载.command」再把 .app 拖入废纸篓。')}<br>${t('架构说明：当前包为 Intel（x64）；Apple Silicon（M 系列）需在对应机器上运行 local-bridge/build-installer.sh 构建。')}</span></div>`,
     foot: `<button class="btn primary" data-close>${t('知道了')}</button>`,

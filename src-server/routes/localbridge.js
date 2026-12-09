@@ -284,7 +284,7 @@ router.get('/installer', (req, res) => {
   const fs = require('fs');
   const base = path.join(__dirname, '..', '..', 'public', 'downloads');
   const fmt = req.query.fmt === 'zip' ? 'zip' : 'dmg';
-  const file = fmt === 'zip' ? 'TeleAgent助手.zip' : 'TeleAgent助手.dmg';
+  const file = fmt === 'zip' ? 'MetaForge.zip' : 'MetaForge.dmg';
   const f = path.join(base, file);
   if (!fs.existsSync(f)) return res.status(404).json({ code: 404, msg: '安装包未构建（管理员执行 local-bridge/build-installer.sh）' });
   res.download(f, file);

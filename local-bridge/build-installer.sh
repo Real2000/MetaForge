@@ -1,16 +1,16 @@
 #!/bin/bash
 # P5.27b 构建 Mac 安装包（DMG 标准分发 + zip 备用）
 # 产物：
-#   public/downloads/TeleAgent助手.dmg   —— 双击挂载 → 拖 .app 到 Applications 完成安装
-#   public/downloads/TeleAgent助手.zip   —— 解压即用（备用格式）
+#   public/downloads/MetaForge.dmg   —— 双击挂载 → 拖 .app 到 Applications 完成安装
+#   public/downloads/MetaForge.zip   —— 解压即用（备用格式）
 #
 # DMG 内容布局（Finder 拖拽安装体验）：
-#   [TeleAgent助手.app] [Applications⇒] [使用说明.txt] [卸载.command]
+#   [MetaForge.app] [Applications⇒] [使用说明.txt] [卸载.command]
 #   .background/background.png —— 安装窗口背景（隐藏目录）
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-APP_NAME="TeleAgent助手"
+APP_NAME="MetaForge"
 BUNDLE_ID="com.teleagent.bridge"
 # 版本单一事实源：从 bridge.js 的 BRIDGE_VERSION 提取（2026-12-07：硬编码曾致 DMG 版本
 # 与桥代码脱节——桥 1.0.3 出厂包仍标 1.0.2）。改版本只改 bridge.js 一处。
@@ -24,7 +24,7 @@ DMG_RAW="$WORK/raw.dmg"
 DMG_OUT="$OUT_DIR/${APP_NAME}.dmg"
 BG_SRC="$(dirname "$0")/assets/dmg-background.jpg"
 NODE_BIN="$(command -v node)"
-VOL_NAME="TeleAgent 智能体平台助手"
+VOL_NAME="MetaForge 智能体平台"
 
 echo "==> 使用 Node 运行时：$NODE_BIN ($(node -p 'process.arch'))"
 mkdir -p "$STAGE/Contents/MacOS" "$STAGE/Contents/Resources" "$OUT_DIR"
@@ -36,9 +36,9 @@ chmod +x "$STAGE/Contents/MacOS/node"
 # ② bridge.js
 cp local-bridge/bridge.js "$STAGE/Contents/MacOS/bridge.js"
 
-# ②½ Swift 原生窗口壳（2026-12-08 客户端化）：有 Xcode CLT 则编译——真窗口；
-# 无则跳过（launcher 回退浏览器面板模式，功能不残缺）。壳只做窗口（NSWindow+WKWebView），
-# 面板内容在 bridge.js 的 HTML 模板里——改界面无需重编译。
+# ②½ Swift 原生窗口壳（v1.0.7 客户端融合）：主窗=完整平台 + 副窗=桥接状态面板。
+# 有 Xcode CLT 则编译——真窗口；无则跳过（launcher 回退浏览器面板模式，功能不残缺）。
+# 面板/平台内容均在运行时加载——改界面无需重编译壳。
 if xcrun swiftc --version >/dev/null 2>&1; then
   echo "==> 编译原生窗口壳（panel-shell）"
   xcrun swiftc -O -o "$STAGE/Contents/MacOS/panel-shell" local-bridge/shell.swift \
@@ -52,7 +52,7 @@ fi
 #    launchd 指向 runtime——本 app 只是「客户端壳」：被删/移动不影响守护，任何位置打开都会自愈安装。
 cat > "$STAGE/Contents/MacOS/${APP_NAME}" << 'LAUNCHER'
 #!/bin/bash
-# TeleAgent 智能体平台助手 —— 客户端主引导（v1.0.5 新架构）
+# MetaForge 客户端主引导（v1.0.7：App 改名，主窗=完整平台）
 # 双击/点 Dock：自愈式安装守护（runtime 解耦）→ 配对引导（首次）→ 打开原生窗口
 DIR="$(cd "$(dirname "$0")" && pwd)"
 RT="$HOME/Library/Application Support/TeleAgentBridge/runtime"
@@ -63,7 +63,7 @@ LOG="$HOME/Library/Logs/teleagent-bridge.log"
 # 平台地址（默认公网域名；私有化部署可用 AP_PLATFORM_URL 覆盖）
 PLATFORM_URL="${AP_PLATFORM_URL:-https://metaforge.club}"
 
-notify() { osascript -e "display notification \"$1\" with title \"TeleAgent 智能体平台助手\"" 2>/dev/null || true; }
+notify() { osascript -e "display notification \"$1\" with title \"MetaForge 客户端\"" 2>/dev/null || true; }
 
 # ---------- App Translocation 防呆（2026-12-07 v1.0.2）：从 DMG 直接双击运行时，macOS
 # Gatekeeper 会把 app 挂到随机只读临时路径——检测到即把 .app 完整复制到 /Applications
@@ -78,7 +78,7 @@ case "$DIR" in
       osascript -e "display dialog \"检测到你是从安装镜像里直接运行的 📦
 
 已自动复制到「应用程序」文件夹完成安装。
-请从「启动台 / 应用程序」重新打开一次 TeleAgent助手。
+请从「启动台 / 应用程序」重新打开一次 MetaForge。
 
 （首次打开若仍提示\"无法验证开发者\"：右键 App → 打开，仅需一次）
 
@@ -97,7 +97,7 @@ for f in node bridge.js; do
   fi
 done
 if [ ! -x "$RT/node" ] || [ ! -f "$RT/bridge.js" ]; then
-  osascript -e 'display dialog "守护安装失败：请重新下载安装包" with title "TeleAgent 助手" buttons {"好"} default button 1 with icon stop' 2>/dev/null
+  osascript -e 'display dialog "守护安装失败：请重新下载安装包" with title "MetaForge 客户端" buttons {"好"} default button 1 with icon stop' 2>/dev/null
   exit 1
 fi
 NODE="$RT/node"; BRIDGE="$RT/bridge.js"
@@ -153,7 +153,7 @@ if echo "$STATUS" | grep -q '"paired": *true'; then
 else
   CODE="$(osascript -e 'display dialog "首次使用请输入网页端「我的设备」页生成的 6 位配对码：
 
-（网页：智能体平台 → 左侧导航「我的设备」→ 生成配对码）" default answer "" with title "TeleAgent 助手配对" buttons {"取消", "配对"} default button 2' -e 'text returned of result' 2>/dev/null || true)"
+（网页：智能体平台 → 左侧导航「我的设备」→ 生成配对码）" default answer "" with title "MetaForge 客户端配对" buttons {"取消", "配对"} default button 2' -e 'text returned of result' 2>/dev/null || true)"
   if [[ -n "$CODE" ]] && [[ "$CODE" =~ ^[0-9]{6}$ ]]; then
     RESULT="$("$NODE" "$BRIDGE" --pair "$CODE" 2>&1 | head -1)"
     notify "$RESULT"
@@ -168,10 +168,10 @@ else
   fi
 fi
 
-# ---------- ⑤ 打开客户端窗口：原生壳优先；无壳回退浏览器面板 ----------
+# ---------- ⑤ 打开客户端窗口：原生壳优先（主窗=完整平台，副窗=桥接状态）；无壳回退浏览器 ----------
 # 壳关窗不退出（驻留 Dock），Cmd+Q 退壳不影响守护与 AI 操控
 if [[ -x "$DIR/panel-shell" ]]; then
-  exec "$DIR/panel-shell"
+  AP_PLATFORM_URL="$PLATFORM_URL" exec "$DIR/panel-shell"
 else
   open "http://127.0.0.1:47331/"
   exit 0
@@ -200,7 +200,7 @@ cat > "$STAGE/Contents/Info.plist" << PLIST
   <key>CFBundleExecutable</key><string>${APP_NAME}</string>
   <key>CFBundleIdentifier</key><string>${BUNDLE_ID}</string>
   <key>CFBundleName</key><string>${APP_NAME}</string>
-  <key>CFBundleDisplayName</key><string>TeleAgent 智能体平台助手</string>
+  <key>CFBundleDisplayName</key><string>MetaForge 智能体平台客户端</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${APP_VERSION}</string>
   <key>CFBundleVersion</key><string>$(echo "$APP_VERSION" | tr -d '.')</string>
@@ -226,7 +226,20 @@ if [[ -f public/icons/icon-512.png ]]; then
     plutil -replace CFBundleIconFile -string "AppIcon" "$STAGE/Contents/Info.plist" || true
 fi
 
-# ============== ⑦ DMG 打包（标准拖拽安装布局） ==============
+# ⑦½ ad-hoc 签名（v1.0.7）：本机清理软件会周期性硬删未签名 app（实测教训）；
+# ad-hoc 固定代码身份后：①不再被清理软件误判误删；②macOS TCC 授权（文件与文件夹等）
+# 绑定稳定身份，重装/升级不再丢授权。
+# 排障实录：直接签会报 "unsealed contents present in the bundle root"——cp 自源路径的
+# 扩展属性（xattr）残留所致；先 xattr -cr 清空再用 --deep 递归签（node/panel-shell 等一并覆盖）。
+if command -v codesign >/dev/null 2>&1; then
+  echo "==> ad-hoc 签名 .app（固定代码身份，防清理软件误删）"
+  xattr -cr "$STAGE" 2>/dev/null || true
+  codesign --force --deep --sign - "$STAGE" 2>&1 | head -3 || echo "!! 签名失败（不阻塞，继续打包）"
+else
+  echo "!! 无 codesign，跳过签名"
+fi
+
+# ============== ⑧ DMG 打包（标准拖拽安装布局） ==============
 echo "==> 组装 DMG 暂存目录"
 mkdir -p "$DMG_STAGING/.background"
 cp -R "$STAGE" "$DMG_STAGING/${APP_NAME}.app"
@@ -235,25 +248,25 @@ cp "$STAGE/Contents/MacOS/uninstall.command" "$DMG_STAGING/卸载.command"
 chmod +x "$DMG_STAGING/卸载.command"
 
 cat > "$DMG_STAGING/使用说明.txt" << 'README'
-TeleAgent 智能体平台助手 —— 安装说明（macOS）
+MetaForge 智能体平台客户端 —— 安装说明（macOS）
 ================================================
 
 【安装】
-  1. 把「TeleAgent助手.app」拖到右侧的「Applications」文件夹
-  2. 到「启动台 / 应用程序」打开 TeleAgent助手
+  1. 把「MetaForge.app」拖到右侧的「Applications」文件夹
+  2. 到「启动台 / 应用程序」打开 MetaForge
      （首次打开若提示"无法验证开发者"：右键 .app →「打开」→ 再点「打开」，仅需一次）
   3. 首次打开会弹出配对窗口——去网页端「智能体平台 → 左侧导航「我的设备」」点「生成配对码」，
      把 6 位数字填进弹窗即可完成配对
 
-【安装后】
-  · 这是一个真正的客户端应用：有 Dock 图标、点开有主窗口（连接状态/任务记录一目了然）
-  · 打开后窗口可关闭驻留（点 Dock 图标随时再打开）；后台守护开机自启、断网自动重连
-  · 在平台对话里对 AI 说：「帮我在桌面建个文件夹」「改名/移动/删除文件」「打开备忘录」等
+【安装后 = 完整客户端】
+  · 主窗口就是完整平台：对话、工作台、我的设备等全部功能；登录一次后续打开免登录
+  · 桥接状态面板：菜单「窗口 → 桥接状态面板」（或 ⌘B）——连接状态、任务流水一目了然
+  · 后台守护开机自启、断网自动重连；在平台对话里对 AI 说：「帮我在桌面建个文件夹」等
   · 每次执行前都会在对话中弹出确认卡，批准后才真正执行；删除默认进废纸篓可恢复
 
-【客户端主窗口】
-  显示连接状态、平台账号、本机设备、客户端版本、任务统计与最近执行记录。
-  窗口为纯只读观察——所有操作都由你在平台对话中发起并确认，界面里没有操作按钮。
+【从旧版「TeleAgent助手」升级】
+  · 本版 App 已更名 MetaForge；安装本包后，旧「TeleAgent助手.app」可拖入废纸篓
+  · 配对/配置全部自动继承（守护目录未变），无需重新配对
 
 【安全边界】
   白名单 21 种操作（文件创建/改名/删除/读改、窗口、通知、截图等，删除可从废纸篓恢复；
@@ -267,7 +280,7 @@ TeleAgent 智能体平台助手 —— 安装说明（macOS）
 
 【卸载】
   双击本 DMG 里的「卸载.command」（停止后台服务并移除自启），
-  然后把应用程序里的 TeleAgent助手 拖入废纸篓。
+  然后把应用程序里的 MetaForge 拖入废纸篓。
 
 【架构】本包为 Intel (x64)。Apple Silicon (M 系列芯片) 需在对应机器上构建。
 README

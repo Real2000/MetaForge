@@ -50,7 +50,7 @@ function loadConfig() {
 const CFG = loadConfig();
 
 // D2-3 桌面端升级通道：客户端版本号（随发布包递增；自动更新据此与平台发布清单比对）
-const BRIDGE_VERSION = '1.0.6'; // 1.0.6（2026-12-08）：新增 download op（云端产物落地本地，如 word 文档直接存桌面）；1.0.5：客户端化（状态面板+原生窗口壳+守护解耦）；1.0.4：delete op
+const BRIDGE_VERSION = '1.0.7'; // 1.0.7（2026-12-09）：客户端融合——App 改名 MetaForge，主窗口即完整平台（对话/工作台/我的设备，登录态持久），桥接状态降为副窗（菜单「窗口→桥接状态面板」）；1.0.6：新增 download op；1.0.5：客户端化
 
 // ---------- 日志（追加写，轮转保护：>5MB 截断） ----------
 function log(...a) {
@@ -513,7 +513,7 @@ function panelHTML(st) {
   const badge = st.paired
     ? `<span class="badge ok">● 已配对</span>`
     : `<span class="badge bad">○ 未配对</span>`;
-  return `<!doctype html><html><head><meta charset="utf-8"><title>TeleAgent 助手</title><style>
+  return `<!doctype html><html><head><meta charset="utf-8"><title>MetaForge · 桥接状态</title><style>
   :root{--brand:#5b6cff;--brand2:#8f5bff}
   *{box-sizing:border-box;margin:0}
   body{font-family:-apple-system,"PingFang SC",sans-serif;background:linear-gradient(135deg,#0f1220,#1a1030 60%,#241536);color:#e8eaf2;min-height:100vh;padding:28px}
@@ -531,7 +531,7 @@ function panelHTML(st) {
   footer{margin-top:18px;display:flex;justify-content:space-between;align-items:center;color:#6b7395;font-size:12px}
   a{color:#8fa4ff}
   </style></head><body>
-  <div class="brandbar"><div class="logo">M</div><div><h1>TeleAgent 助手</h1><div class="sub">智能体平台 · 本机桥接客户端</div></div></div>
+  <div class="brandbar"><div class="logo">M</div><div><h1>MetaForge · 桥接状态</h1><div class="sub">本机桥接守护 · 只读观察面板（主窗口即完整平台）</div></div></div>
   <div class="grid">
   <div class="card"><div class="k">连接状态</div><div class="v">${badge}</div></div>
   <div class="card"><div class="k">平台账号</div><div class="v">${esc(st.account) || '<span class="dim">—</span>'}</div></div>

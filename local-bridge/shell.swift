@@ -1,80 +1,138 @@
-// TeleAgent助手 原生窗口壳（2026-12-08 客户端化）
+// MetaForge 桌面客户端壳 v1.0.7（2026-12-09 客户端融合）
 // ---------------------------------------------------------------
-// 职责：给桥客户端一个真正的 macOS 窗口——NSWindow + WKWebView 承载桥内置
-// 状态面板（http://127.0.0.1:47331/）。壳只做「窗口」这一件事：
-//   · 面板内容/样式迭代全在 bridge.js 的 HTML 模板里，改界面无需重编译壳；
-//   · 守护（任务轮询/执行）归 launchd 管，与壳进程完全解耦——关壳/退壳不影
-//     响 AI 操控能力，双击或从 Dock 重开即恢复观察窗；
-//   · 关窗不退出（驻留 Dock，点 Dock 重开窗）；Cmd+Q 退出壳同样不影响守护。
-// 守护未就绪时自动重试加载（安装后首次打开/守护启动竞态场景），指数退避至多 12 次。
+// v1.0.7 融合架构：主窗口 = 完整平台页面（对话/工作台/我的设备，登录态持久），
+// 桥接状态面板降级为副窗口（菜单「窗口 → 桥接状态面板」，懒创建）。
+//   · 主窗/副窗共用 WebWindow（NSWindow + WKWebView + 指数退避重试）；
+//   · 守护（任务轮询/执行）归 launchd 管，与本壳完全解耦——关壳/退壳不影响
+//     AI 操控能力；壳崩溃或被删，守护照常运行；
+//   · 外链（target=_blank / 新窗口请求）一律拒绝 webview，改走系统浏览器——
+//     壳内只承载自家内容；
+//   · 平台地址：AP_PLATFORM_URL 覆盖（私有化部署友好），默认生产域名。
+// 守护未就绪时副窗自动重试加载（安装后首次打开竞态场景）；主窗断网同样重试。
 import Cocoa
 import WebKit
 
+let platformURL = URL(string: ProcessInfo.processInfo.environment["AP_PLATFORM_URL"] ?? "https://metaforge.club")!
 let panelPort = ProcessInfo.processInfo.environment["AGENT_PANEL_PORT"] ?? "47331"
 let panelURL = URL(string: "http://127.0.0.1:\(panelPort)/")!
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate {
-    var window: NSWindow!
+/// 通用 WebView 窗口：加载一个 URL，失败指数退避重试，标题跟随页面
+final class WebWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate {
+    var window: NSWindow! // IUO：super.init 后才创建（Swift 两阶段初始化，delegate 不能在 init 前绑 self）
     var webView: WKWebView!
+    private let url: URL
+    private let fixedTitle: String? // 副窗固定标题；主窗传 nil = 跟随页面 title
     private var retryCount = 0
     private var retryTimer: Timer?
 
-    func applicationDidFinishLaunching(_ notification: Notification) {
-        let rect = NSRect(x: 0, y: 0, width: 660, height: 500)
+    init(url: URL, title: String?, size: NSSize, minSize: NSSize) {
+        self.url = url
+        self.fixedTitle = title
+        super.init()
+        let rect = NSRect(x: 0, y: 0, width: size.width, height: size.height)
         window = NSWindow(contentRect: rect,
                           styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: false)
-        window.title = "TeleAgent 助手"
-        window.contentMinSize = NSSize(width: 480, height: 380)
+        window.title = title ?? "MetaForge"
+        window.contentMinSize = minSize
         // 跨桌面拉显示：用户在别的 Space/全屏 app 时打开客户端，窗口自动到当前活跃桌面
-        // （否则窗口留在主 Space，用户「打开了却看不见」——CGWindowList onscreen=1 但用户视角无窗）
+        // （否则窗口留在主 Space，用户「打开了却看不见」——实测教训）
         window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
-        window.center()
         window.delegate = self
-
         let config = WKWebViewConfiguration()
-        // 面板是自家内容且纯只读；仍禁其打开外部 target=_blank 之外的意外跳转（新窗口走系统浏览器）
+        // 登录态持久：default dataStore 即持久存储（cookie + localStorage），
+        // 用户登录一次，之后打开免登录；不显式设 nonPersistent。
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
         webView = WKWebView(frame: rect, configuration: config)
         webView.navigationDelegate = self
+        webView.uiDelegate = self
         window.contentView = webView
-
-        loadPanel()
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        window.center()
+        load()
     }
 
-    private func loadPanel() {
-        webView.load(URLRequest(url: panelURL))
-    }
+    func load() { webView.load(URLRequest(url: url)) }
 
-    // 守护可能刚被 launchd 拉起（面板端口未监听）——加载失败指数退避重试：
-    // 0.8s 起步 ×1.5 递增，12 次后放弃并白屏（用户重开壳可再来）。
+    /// 加载失败指数退避：0.8s 起步 ×1.5 递增，12 次后放弃（用户重开窗口可再来）
     private func scheduleRetry() {
         retryCount += 1
         guard retryCount <= 12 else { return }
         let delay = 0.8 * pow(1.5, Double(retryCount - 1))
         retryTimer?.invalidate()
         retryTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
-            self?.loadPanel()
+            self?.load()
         }
     }
 
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        scheduleRetry()
+    // 主窗标题跟随平台页面 title；失败/提交失败统一重试
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        if fixedTitle == nil, let t = webView.title, !t.isEmpty { window.title = t }
     }
-    // 连接被拒的失败有时以 commit 失败形式上报——同样兜底重试
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        scheduleRetry()
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { scheduleRetry() }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { scheduleRetry() }
+
+    // 外链/新窗口请求：拒绝在壳内开新 webview，交系统浏览器——壳内只承载自家内容
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let u = navigationAction.request.url, u.scheme == "http" || u.scheme == "https" {
+            NSWorkspace.shared.open(u)
+        }
+        return nil
     }
 
-    // 点 Dock 图标：无可见窗口时重新展开（关窗驻留场景）
+    func show() { window.makeKeyAndOrderFront(nil) }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    var mainWindow: WebWindow!
+    var panelWindow: WebWindow?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        buildMainMenu()
+        mainWindow = WebWindow(url: platformURL, title: nil,
+                               size: NSSize(width: 1280, height: 860),
+                               minSize: NSSize(width: 960, height: 640))
+        mainWindow.show()
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    /// 副窗（桥接状态面板）：懒创建，关窗不销毁配置，重开秒载
+    @objc func togglePanel() {
+        if let p = panelWindow { p.show(); return }
+        let p = WebWindow(url: panelURL, title: "MetaForge · 桥接状态",
+                          size: NSSize(width: 720, height: 560),
+                          minSize: NSSize(width: 480, height: 380))
+        panelWindow = p
+        p.show()
+    }
+
+    /// 原生菜单：MetaForge 应用菜单 + 窗口菜单（桥接状态面板入口）
+    private func buildMainMenu() {
+        let main = NSMenu()
+        let appMenu = NSMenuItem()
+        let appSub = NSMenu()
+        appSub.addItem(withTitle: "关于 MetaForge", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appSub.addItem(.separator())
+        appSub.addItem(withTitle: "退出（守护继续后台运行）", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.submenu = appSub
+        main.addItem(appMenu)
+        let winMenu = NSMenuItem()
+        let winSub = NSMenu(title: "窗口")
+        winSub.addItem(withTitle: "桥接状态面板", action: #selector(togglePanel), keyEquivalent: "b")
+        winSub.addItem(.separator())
+        winSub.addItem(withTitle: "关闭窗口", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        winMenu.submenu = winSub
+        main.addItem(winMenu)
+        NSApp.mainMenu = main
+    }
+
+    // 点 Dock 图标：无可见窗口时重展主窗（关窗驻留场景）
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !flag { window.makeKeyAndOrderFront(self) }
+        if !flag { mainWindow.show() }
         return true
     }
 
-    // 关窗不退出壳（守护在 launchd；壳驻留便于随时点开）——退出走 Cmd+Q / Dock 右键
+    // 关窗不退出壳（守护在 launchd）——退出走 Cmd+Q / Dock 右键
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         return false
     }

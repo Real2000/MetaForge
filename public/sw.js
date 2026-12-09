@@ -11,7 +11,7 @@
  *   （即任何会被 STATIC_CACHE 缓存的资源变更），发版前必须 bump SW_VERSION，否则用户端拿旧缓存。
  * 提交前自检：git diff --name-only HEAD~1 | grep -E '^public/(js|css|vendor|sw\.js|index\.html)' 命中则必须改本常量。
  */
-const SW_VERSION = 'm5-v14'; // 2026-12-08 bump14：WCO 标题条避让窗口按钮（left: env(titlebar-area-x)，macOS 红绿灯在左上）
+const SW_VERSION = 'm5-v15'; // 2026-12-09 bump15：客户端融合——「我的设备」安装卡片/引导文案更新（App 改名 MetaForge、装后即完整平台）
 const STATIC_CACHE = `ap-static-${SW_VERSION}`;
 const NEVER_CACHE = [/^\/api\//, /\/sse/, /\/stream/, /\/files\/download/, /\?[^\s]*download/];
 
