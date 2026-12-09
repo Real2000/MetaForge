@@ -83,6 +83,15 @@ export async function render(el) {
             ${isNew ? '' : `<div style="font-size:11px;color:var(--text-3)">${t('创建后不可修改')}</div>`}</div>
           <div><label style="font-size:12px;color:var(--text-3)">${t('显示名称')}</label>
             <input id="fDisplay" class="input" style="width:100%" value="${esc(p?.display_name || '')}" placeholder="${t('登录按钮上的文案，如 企业账号登录')}"></div>
+          <div style="grid-column:1/3"><label style="font-size:12px;color:var(--text-3)">${t('Provider 类型')}</label>
+            <select id="fType" class="input" style="width:100%">
+              <option value="custom" ${(!p?.provider_type || p?.provider_type === 'custom') ? 'selected' : ''}>${t('自定义 OIDC')}</option>
+              <option value="dingtalk" ${p?.provider_type === 'dingtalk' ? 'selected' : ''}>${t('钉钉 OAuth2')}</option>
+              <option value="cas" ${p?.provider_type === 'cas' ? 'selected' : ''}>${t('CAS 统一认证')}</option>
+              <option value="bpm" ${p?.provider_type === 'bpm' ? 'selected' : ''}>${t('BPM 单点登录')}</option>
+            </select>
+            <div style="font-size:11px;color:var(--text-3);margin-top:4px">${t('选择类型后自动预填已知端点，仍可手动修改')}</div>
+          </div>
           <div style="grid-column:1/3"><label style="font-size:12px;color:var(--text-3)">${t('Issuer（签发方地址）')}</label>
             <input id="fIssuer" class="input" style="width:100%" value="${esc(p?.issuer || '')}" placeholder="${t('你的 IdP 真实域名，如 https://sso.你的公司.com/realms/main')}">
             <div style="font-size:11px;color:var(--text-3)">${t('注意：必须是真实可访问的 IdP 域名（示例域名会被安全校验拒绝）')}</div></div>
@@ -107,6 +116,19 @@ export async function render(el) {
       foot: `<button class="btn" data-cancel>${t('取消')}</button><button class="btn primary" data-save>${isNew ? t('创建') : t('保存')}</button>`,
       onMount(mask, close) {
         mask.querySelector('[data-cancel]').onclick = close;
+        // 模板预填：选择 provider_type 后自动填充已知端点
+        let templates = [];
+        api('/auth/sso/templates').then(j => { templates = j.data || []; }).catch(() => {});
+        mask.querySelector('#fType').onchange = () => {
+          const tpl = templates.find(x => x.type === mask.querySelector('#fType').value);
+          if (!tpl) return;
+          const f = tpl.fields || {};
+          if (f.issuer) mask.querySelector('#fIssuer').value = f.issuer;
+          if (f.authorization_url) mask.querySelector('#fAuth').value = f.authorization_url;
+          if (f.token_url) mask.querySelector('#fToken').value = f.token_url;
+          if (f.userinfo_url) mask.querySelector('#fUser').value = f.userinfo_url;
+          if (f.scopes) mask.querySelector('#fScopes').value = f.scopes;
+        };
         mask.querySelector('[data-save]').onclick = async () => {
           const g = id => mask.querySelector(id).value.trim();
           const body = {
@@ -114,6 +136,7 @@ export async function render(el) {
             client_id: g('#fCid'), client_secret: g('#fSecret'),
             authorization_url: g('#fAuth'), token_url: g('#fToken'), userinfo_url: g('#fUser'),
             scopes: g('#fScopes') || 'openid profile email', type: 'oidc',
+            provider_type: mask.querySelector('#fType').value,
           };
           if (!body.name) return toast(t('唯一标识不能为空'), 'err');
           if (!body.client_id || !body.client_secret) return toast(t('Client ID 与 Client Secret 为必填项'), 'err');

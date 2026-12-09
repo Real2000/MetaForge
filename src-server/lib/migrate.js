@@ -983,6 +983,16 @@ const ALL_MIGRATIONS = [
     enabled INTEGER DEFAULT 1,
     created_at TEXT
   )`, down: ({ db }) => { try { db.exec('DROP TABLE IF EXISTS quota_policies'); } catch { } } },
+  // === P2 SSO 专用 provider + 模型多供应商路由（2026-12-09 对标 KYMO 补齐） ===
+  { id: 150, name: 'sso_providers.provider_type - SSO 专用 provider 类型', table: 'sso_providers', column: 'provider_type', def: "TEXT DEFAULT 'custom'" },
+  { id: 151, name: 'provider_model_routes 模型路由表', table: 'provider_model_routes', createSql: `CREATE TABLE IF NOT EXISTS provider_model_routes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    model_name TEXT NOT NULL,
+    provider_id INTEGER NOT NULL,
+    model_type TEXT DEFAULT 'chat',
+    enabled INTEGER DEFAULT 1,
+    created_at TEXT
+  )`, down: ({ db }) => { try { db.exec('DROP TABLE IF EXISTS provider_model_routes'); } catch { } } },
 ];
 
 module.exports = {

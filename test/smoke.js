@@ -9326,6 +9326,20 @@ print('PY_OK')
       assert.ok(app.includes('/admin/events'), 'app.js 必须注册事件中心路由');
       assert.ok(app.includes('事件中心'), 'app.js 侧边栏必须有事件中心入口');
     });
+    // 2026-12-09 P2 SSO 专用 provider + 模型多供应商路由（对标 KYMO 补齐）
+    await t('P2 SSO 专用 provider 模板 + 模型多供应商路由', () => {
+      const sso = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'routes', 'sso.js'), 'utf8');
+      assert.ok(sso.includes("router.get('/templates'"), 'SSO 必须提供模板端点（钉钉/CAS/BPM 预填）');
+      assert.ok(sso.includes('provider_type'), 'SSO 创建/更新必须支持 provider_type 字段');
+      const prov = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'routes', 'providers.js'), 'utf8');
+      assert.ok(prov.includes('router.get(\'/model-routes\''), 'providers 必须提供模型路由列表 API');
+      assert.ok(prov.includes('router.post(\'/model-routes\''), 'providers 必须提供新增路由 API');
+      assert.ok(prov.includes('provider_model_routes'), 'providers 必须操作 provider_model_routes 表');
+      const fe = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'admin', 'sso.js'), 'utf8');
+      assert.ok(fe.includes('fType') && fe.includes('templates'), 'SSO 前端必须有 provider_type 下拉 + 模板预填');
+      const fem = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'admin', 'models.js'), 'utf8');
+      assert.ok(fem.includes('loadRoutes') && fem.includes('openRoute'), '模型接入页必须挂载路由卡片');
+    });
   }
 
   console.log('【D1-2】专家团式并行编排 V1（任务图校验 / 拓扑分层 / 并发执行 / 单节点重跑）');

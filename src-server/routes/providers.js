@@ -314,3 +314,37 @@ router.delete('/capabilities/:id', adminOnly, (req, res) => {
   dal.runq('DELETE FROM model_capabilities WHERE id=?', [req.params.id]);
   res.json({ code: 0 });
 });
+
+// ================== P2 模型多供应商路由（2026-12-09 对标 KYMO 补齐） ==================
+// 模型 → 供应商路由映射表：特定模型可路由到指定供应商（而非全局默认）
+router.get('/model-routes', adminOnly, (req, res) => {
+  const rows = dal.q(`SELECT r.*, p.name AS provider_name FROM provider_model_routes r
+    LEFT JOIN providers p ON p.id=r.provider_id ORDER BY r.id DESC`);
+  res.json({ code: 0, data: rows });
+});
+
+router.post('/model-routes', adminOnly, (req, res) => {
+  const { model_name, provider_id, model_type, enabled } = req.body || {};
+  if (!model_name || !String(model_name).trim()) return res.json({ code: 400, msg: '模型名称必填' });
+  if (!provider_id) return res.json({ code: 400, msg: '供应商 ID 必填' });
+  const prov = dal.getq('SELECT id FROM providers WHERE id=?', [provider_id]);
+  if (!prov) return res.json({ code: 400, msg: '供应商不存在' });
+  dal.runq('INSERT INTO provider_model_routes (model_name,provider_id,model_type,enabled,created_at) VALUES (?,?,?,?,?)',
+    [String(model_name).trim().slice(0, 100), provider_id, String(model_type || 'chat').slice(0, 20), enabled === false ? 0 : 1, now()]);
+  res.json({ code: 0, msg: '路由已创建' });
+});
+
+router.put('/model-routes/:id', adminOnly, (req, res) => {
+  const row = dal.getq('SELECT * FROM provider_model_routes WHERE id=?', [req.params.id]);
+  if (!row) return res.json({ code: 404, msg: '路由不存在' });
+  const { model_name, provider_id, model_type, enabled } = req.body || {};
+  dal.runq('UPDATE provider_model_routes SET model_name=?,provider_id=?,model_type=?,enabled=? WHERE id=?',
+    [String(model_name || row.model_name).slice(0, 100), provider_id || row.provider_id,
+     String(model_type || row.model_type).slice(0, 20), enabled === false ? 0 : (enabled === true ? 1 : row.enabled), req.params.id]);
+  res.json({ code: 0, msg: '已保存' });
+});
+
+router.delete('/model-routes/:id', adminOnly, (req, res) => {
+  dal.runq('DELETE FROM provider_model_routes WHERE id=?', [req.params.id]);
+  res.json({ code: 0, msg: '已删除' });
+});

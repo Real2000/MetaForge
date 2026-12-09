@@ -59,6 +59,16 @@ router.get('/', (req, res) => {
   res.json({ code: 0, data: safe });
 });
 
+// SSO 专用 provider 模板（钉钉/CAS/BPM 预填端点）
+router.get('/templates', (req, res) => {
+  res.json({ code: 0, data: [
+    { type: 'dingtalk', label: '钉钉 OAuth2', fields: { issuer: 'https://login.dingtalk.com', authorization_url: 'https://login.dingtalk.com/oauth2/auth', token_url: 'https://login.dingtalk.com/oauth2/token', userinfo_url: 'https://oapi.dingtalk.com/topapi/v2/user/getuserinfo', scopes: 'openid' } },
+    { type: 'cas', label: 'CAS 统一认证', fields: { issuer: '', authorization_url: '', token_url: '', userinfo_url: '', scopes: '' } },
+    { type: 'bpm', label: 'BPM 单点登录', fields: { issuer: '', authorization_url: '', token_url: '', userinfo_url: '', scopes: '' } },
+    { type: 'custom', label: '自定义 OIDC', fields: {} },
+  ]});
+});
+
 // 创建 SSO 提供方
 router.post('/', async (req, res) => {
   if (req.user.role !== 'admin') return res.status(403).json({ code: 403, msg: '需要管理员权限' });
@@ -72,11 +82,11 @@ router.post('/', async (req, res) => {
   const secret = String(b.client_secret || '');
   const encrypted = secret ? encrypt(secret) : '';
   dal.runq(`INSERT INTO sso_providers (name, display_name, issuer, client_id, client_secret,
-    authorization_url, token_url, userinfo_url, scopes, type, jwt_bind_mode, allow_local_login, enabled, created_at, updated_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,1,1,0,datetime('now','localtime'),datetime('now','localtime'))`, [
+    authorization_url, token_url, userinfo_url, scopes, type, provider_type, jwt_bind_mode, allow_local_login, enabled, created_at, updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,1,1,0,datetime('now','localtime'),datetime('now','localtime'))`, [
     name, String(b.display_name || ''), String(b.issuer || ''), String(b.client_id || ''), encrypted,
     String(b.authorization_url || ''), String(b.token_url || ''), String(b.userinfo_url || ''),
-    String(b.scopes || ''), String(b.type || 'oidc')]);
+    String(b.scopes || ''), String(b.type || 'oidc'), String(b.provider_type || 'custom')]);
   res.json({ code: 0, msg: '已创建' });
 });
 
@@ -94,9 +104,9 @@ router.put('/:id', async (req, res) => {
   // 仅当提供了新密钥且与掩码不同时才更新
   const updatedSecret = (secret && secret !== '••••••••') ? encrypt(secret) : old.client_secret;
   dal.runq(`UPDATE sso_providers SET name=?,display_name=?,issuer=?,client_id=?,client_secret=?,
-    authorization_url=?,token_url=?,userinfo_url=?,scopes=?,type=?,updated_at=datetime('now','localtime') WHERE id=?`, [String(b.name || ''), String(b.display_name || ''), String(b.issuer || ''), String(b.client_id || ''),
+    authorization_url=?,token_url=?,userinfo_url=?,scopes=?,type=?,provider_type=?,updated_at=datetime('now','localtime') WHERE id=?`, [String(b.name || ''), String(b.display_name || ''), String(b.issuer || ''), String(b.client_id || ''),
       updatedSecret, String(b.authorization_url || ''), String(b.token_url || ''), String(b.userinfo_url || ''),
-      String(b.scopes || ''), String(b.type || 'oidc'), req.params.id]);
+      String(b.scopes || ''), String(b.type || 'oidc'), String(b.provider_type || old.provider_type || 'custom'), req.params.id]);
   res.json({ code: 0, msg: '已保存' });
 });
 

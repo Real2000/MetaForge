@@ -9,7 +9,16 @@ export async function render(el) {
 
   el.innerHTML = `
     <div class="page-head"><h2>${t('模型接入')}</h2><div class="desc">${t('接入 OpenAI 兼容的大模型供应商（阿里百炼 / 火山引擎 / DeepSeek / OpenAI / 自建网关…）。为默认供应商填写 API Key 后，全平台对话切换为真实模型输出；未配置时自动降级为内置演示引擎。')}</div></div>
-    <div id="plist" class="grid-2" style="align-items:start"></div>`;
+    <div id="plist" class="grid-2" style="align-items:start"></div>
+    <div class="card" style="margin-top:16px;padding:14px 18px">
+      <h3 style="margin:0 0 10px">🔀 ${t('模型路由')} <span class="sub">${t('特定模型路由到指定供应商（而非全局默认）——多供应商抽象')}</span>
+        <button class="btn sm primary" id="newRoute" style="margin-left:8px">＋ ${t('新增路由')}</button>
+      </h3>
+      <div class="table-wrap"><table class="tbl">
+        <thead><tr><th>${t('模型')}</th><th>${t('供应商')}</th><th>${t('类型')}</th><th>${t('状态')}</th><th>${t('操作')}</th></tr></thead>
+        <tbody id="routeBody"></tbody>
+      </table></div>
+    </div>`;
 
   /** 健康指示灯：绿=最近调用成功 / 红=最近调用失败 / 灰=尚无调用记录；另显示熔断中的模型 */
   function healthBadge(p) {
@@ -133,6 +142,22 @@ export async function render(el) {
       } catch (e) { toast(e.message, 'err'); }
     });
     el.querySelector('#newProv').onclick = () => openCfg(null);
+  // P2 模型路由事件
+  el.querySelector('#newRoute').onclick = () => openRoute();
+  el.querySelector('#routeBody').addEventListener('click', async e => {
+    const btn = e.target.closest('[data-editr],[data-delr]');
+    if (!btn) return;
+    if (btn.dataset.editr) {
+      let rows; try { rows = (await api('/providers/model-routes')).data; } catch { return; }
+      const r = rows.find(x => x.id === +btn.dataset.editr);
+      if (r) openRoute(r);
+    }
+    if (btn.dataset.delr) {
+      if (!(await confirmBox(t('确定删除该路由？')))) return;
+      try { await api(`/providers/model-routes/${btn.dataset.delr}`, { method: 'DELETE' }); toast(t('已删除')); loadRoutes(); }
+      catch (e) { toast(e.message, 'err'); }
+    }
+  });
   }
 
   function openCfg(id) {
@@ -221,6 +246,65 @@ export async function render(el) {
     providers = (await api('/providers')).data;
     try { health = (await api('/providers/health')).data; } catch { health = { providers: [], open_circuits: [] }; }
     renderCards();
+    loadRoutes();
+  }
+
+  // P2 模型路由
+  async function loadRoutes() {
+    let rows;
+    try { rows = (await api('/providers/model-routes')).data; } catch { return; }
+    el.querySelector('#routeBody').innerHTML = rows.map(r => `
+      <tr>
+        <td class="mono">${esc(r.model_name)}</td>
+        <td>${esc(r.provider_name || '#' + r.provider_id)}</td>
+        <td><span class="tag blue">${esc(r.model_type)}</span></td>
+        <td>${r.enabled ? `<span class="tag green">${t('启用')}</span>` : `<span class="tag gray">${t('停用')}</span>`}</td>
+        <td>
+          <button class="btn sm" data-editr="${r.id}">${t('编辑')}</button>
+          <button class="btn sm" style="color:#dc2626" data-delr="${r.id}">${t('删除')}</button>
+        </td>
+      </tr>`).join('') || `<tr><td colspan="5" class="empty">${t('暂无路由——所有模型走全局默认供应商')}</td></tr>`;
+  }
+
+  function openRoute(editRow) {
+    const r = editRow || { model_name: '', provider_id: providers[0]?.id || 0, model_type: 'chat', enabled: 1 };
+    modal({
+      title: editRow ? `${t('编辑路由')}` : `＋ ${t('新增路由')}`,
+      body: `
+        <div class="form-item"><label>${t('模型名称')}<span class="req">*</span></label>
+          <input class="input mono" id="rName" value="${esc(r.model_name || '')}" placeholder="${t('如 qwen-turbo / deepseek-chat')}"></div>
+        <div class="form-item"><label>${t('供应商')}<span class="req">*</span></label>
+          <select class="input" id="rProv">
+            ${providers.map(p => `<option value="${p.id}" ${r.provider_id === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
+          </select></div>
+        <div class="form-item"><label>${t('模型类型')}</label>
+          <select class="input" id="rType">
+            <option value="chat" ${r.model_type === 'chat' ? 'selected' : ''}>${t('对话')}</option>
+            <option value="image" ${r.model_type === 'image' ? 'selected' : ''}>${t('生图')}</option>
+            <option value="video" ${r.model_type === 'video' ? 'selected' : ''}>${t('视频')}</option>
+            <option value="voice" ${r.model_type === 'voice' ? 'selected' : ''}>${t('语音')}</option>
+            <option value="embed" ${r.model_type === 'embed' ? 'selected' : ''}>${t('嵌入')}</option>
+          </select></div>
+        <div class="form-item"><label><input type="checkbox" id="rEnabled" ${r.enabled ? 'checked' : ''}> ${t('启用')}</label></div>`,
+      foot: `<button class="btn" data-cancel>${t('取消')}</button><button class="btn primary" data-save>${t('保存')}</button>`,
+      onMask(mask, close) {
+        mask.querySelector('[data-cancel]').onclick = close;
+        mask.querySelector('[data-save]').onclick = async () => {
+          const body = {
+            model_name: mask.querySelector('#rName').value.trim(),
+            provider_id: +mask.querySelector('#rProv').value,
+            model_type: mask.querySelector('#rType').value,
+            enabled: mask.querySelector('#rEnabled').checked,
+          };
+          if (!body.model_name) return toast(t('模型名称必填'), 'err');
+          try {
+            if (editRow) await api(`/providers/model-routes/${editRow.id}`, { method: 'PUT', body });
+            else await api('/providers/model-routes', { method: 'POST', body });
+            close(); toast(t('已保存')); loadRoutes();
+          } catch (e) { toast(e.message, 'err'); }
+        };
+      },
+    });
   }
   await load();
   // 健康状态每 15 秒刷新（不重载供应商列表，只更新徽标）
