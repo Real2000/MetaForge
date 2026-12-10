@@ -4,6 +4,7 @@
 // 内存存储（Map + 5 分钟过期），单进程足够（生产 ECS 单实例）。
 // 防暴力破解纵深：与失败锁定互补——锁定防已知账号爆破，验证码防撞库/自动化。
 
+const crypto = require('crypto');
 const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 去掉易混淆 0/O/1/I/l
 const SESSION = new Map(); // captcha_id → { answer, expires }
 const TTL_MS = 5 * 60 * 1000;
