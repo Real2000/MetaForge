@@ -87,6 +87,13 @@ export function render(root) {
           <label>${t('密码')}</label>
           <input class="input" id="password" type="password" placeholder="${t('请输入密码')}" autocomplete="current-password" value="">
         </div>
+        <div class="form-item" style="display:flex;gap:10px;align-items:center">
+          <div style="flex:1">
+            <label>${t('验证码')}</label>
+            <input class="input" id="captchaCode" placeholder="${t('请输入验证码')}" maxlength="4" autocomplete="off" style="text-transform:uppercase">
+          </div>
+          <div id="captchaImg" style="width:120px;height:40px;border:1px solid var(--border,#e5e7eb);border-radius:8px;overflow:hidden;cursor:pointer;flex-shrink:0" title="${t('点击刷新验证码')}"></div>
+        </div>
         <button class="btn primary" type="submit" style="width:100%;justify-content:center;padding:11px;font-size:14px;margin-top:6px" id="loginBtn">${t('登 录')}</button>
       </form>
       <button class="btn" id="dtH5Btn" style="width:100%;justify-content:center;padding:10px;font-size:13px;margin-top:10px;display:none">📱 ${t('钉钉免登（演示）')}</button>
@@ -115,15 +122,31 @@ export function render(root) {
   mkBtn(float.querySelector('.pref-lang'), getLang() === 'en' ? 'EN' : '中').onclick = () => { setLang(getLang() === 'en' ? 'zh' : 'en'); location.reload(); };
 
   const form = root.querySelector('#loginForm');
+  // 2026-12-10 P0：图形验证码加载 + 刷新
+  let captchaId = '';
+  async function loadCaptcha() {
+    const img = root.querySelector('#captchaImg');
+    if (!img) return;
+    try {
+      const j = await api('/auth/captcha');
+      captchaId = j.data.id;
+      img.innerHTML = j.data.svg;
+    } catch { img.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--text-3);font-size:11px">' + t('加载失败') + '</div>'; }
+  }
+  root.querySelector('#captchaImg').onclick = loadCaptcha;
+  await loadCaptcha();
+
   form.addEventListener('submit', async e => {
     e.preventDefault();
     const username = root.querySelector('#username').value.trim();
     const password = root.querySelector('#password').value;
+    const captchaCode = root.querySelector('#captchaCode').value.trim();
     if (!username || !password) return toast(t('请输入账号和密码'), 'err');
+    if (!captchaCode) return toast(t('请输入验证码'), 'err');
     const btn = root.querySelector('#loginBtn');
     btn.disabled = true; btn.textContent = t('登录中…');
     try {
-      const j = await api('/auth/login', { method: 'POST', body: { username, password } });
+      const j = await api('/auth/login', { method: 'POST', body: { username, password, captcha_id: captchaId, captcha_code: captchaCode } });
       setLogin(j.data.token, j.data.user);
       if (j.data.must_change_pwd) {
         // P0 弱口令治理：先改密再进入平台（改密接口需要原密码=当前登录密码）
@@ -136,6 +159,8 @@ export function render(root) {
       location.hash = '#/home';
     } catch (err) {
       toast(err.message, 'err');
+      loadCaptcha(); // 验证码一次性，失败后刷新
+      root.querySelector('#captchaCode').value = '';
     } finally {
       btn.disabled = false; btn.textContent = t('登 录');
     }

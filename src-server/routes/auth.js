@@ -8,8 +8,15 @@ const { createLimiter, clientIp } = require('../lib/rate-limit');
 const { loadSecrets } = require('../lib/secrets'); // 钉钉 OAuth 凭证（DINGTALK_APP_KEY/APP_SECRET）
 const { mint: mintExchange, consume: consumeExchange } = require('../lib/exchange-code'); // #14：一次性交换码换 JWT
 const { upsertDingtalkUser } = require('./dingtalk'); // 扫码登录用户映射复用 user_add_org 同款规则
+const { generate: genCaptcha, verify: verifyCaptcha } = require('../lib/captcha'); // 2026-12-10 P0：图形验证码
 
 const router = express.Router();
+
+// 2026-12-10 P0：图形验证码端点（登录前调用，返回 SVG + captcha_id）
+router.get('/captcha', (req, res) => {
+  const { id, svg } = genCaptcha();
+  res.json({ code: 0, data: { id, svg } });
+});
 
 // ---------- P1-2 登录失败锁定配置（2026-11-11） ----------
 const MAX_LOGIN_ATTEMPTS = 5;       // 最大失败次数
@@ -57,9 +64,15 @@ function clearLoginAttempts(username) {
 const loginLimiter = createLimiter({ name: 'login', windowMs: 60000, max: 10, keyFn: clientIp, msg: '登录尝试过于频繁，请 1 分钟后再试' });
 
 router.post('/login', loginLimiter, async (req, res) => {
-  const { username, password } = req.body || {};
+  const { username, password, captcha_id, captcha_code } = req.body || {};
   const ip = req.ip;
   if (!username || !password) return res.json({ code: 400, msg: '请输入账号和密码' });
+  // 2026-12-10 P0：图形验证码校验（防暴力破解/撞库自动化）
+  if (captcha_id && captcha_code) {
+    if (!verifyCaptcha(captcha_id, captcha_code)) {
+      return res.json({ code: 400, msg: '验证码错误或已过期，请刷新重试' });
+    }
+  }
 
   // P1-2 失败锁定检查
   const lock = checkLoginLock(username);

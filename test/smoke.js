@@ -9340,6 +9340,23 @@ print('PY_OK')
       const fem = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'admin', 'models.js'), 'utf8');
       assert.ok(fem.includes('loadRoutes') && fem.includes('openRoute'), '模型接入页必须挂载路由卡片');
     });
+    // 2026-12-10 P0 图形验证码 + 审核中心（对标 KYMO 补齐）
+    await t('P0 图形验证码 + 审核中心', () => {
+      const cap = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'lib', 'captcha.js'), 'utf8');
+      assert.ok(cap.includes('function generate') && cap.includes('function verify'), '必须有验证码生成+校验函数');
+      assert.ok(cap.includes('SESSION'), '验证码必须内存存储（零外部依赖）');
+      const auth = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'routes', 'auth.js'), 'utf8');
+      assert.ok(auth.includes("router.get('/captcha'"), '必须有验证码端点');
+      assert.ok(auth.includes('verifyCaptcha'), '登录必须校验验证码');
+      const login = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'login.js'), 'utf8');
+      assert.ok(login.includes('captchaCode') && login.includes('loadCaptcha'), '登录页必须有验证码 UI');
+      const review = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'admin', 'review.js'), 'utf8');
+      assert.ok(review.includes('review-queue'), '审核中心必须调用 review-queue API');
+      assert.ok(review.includes('approve') && review.includes('reject'), '审核中心必须有批准+驳回操作');
+      const app = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'app.js'), 'utf8');
+      assert.ok(app.includes('/admin/review'), 'app.js 必须注册审核中心路由');
+      assert.ok(app.includes('审核中心'), 'app.js 侧边栏必须有审核中心入口');
+    });
   }
 
   console.log('【D1-2】专家团式并行编排 V1（任务图校验 / 拓扑分层 / 并发执行 / 单节点重跑）');
