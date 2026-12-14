@@ -6,6 +6,7 @@ const express = require('express');
 const dal = require('../lib/dal');
 const { db, now } = require('../db');
 const { auth, adminOnly } = require('../lib/auth');
+const { assertPublicHttpUrl, fetchWithRedirectGuard } = require('../lib/ssrf-guard'); // SEC-05：webhook URL SSRF 校验
 
 const router = express.Router();
 router.use(auth, adminOnly);
@@ -17,10 +18,12 @@ router.get('/', (req, res) => {
 });
 
 // 新增事件定义
-router.post('/', (req, res) => {
+router.post('/', async (req, res) => {
   const { name, event_type, trigger_source, match_action, match_detail_keyword, webhook_url, enabled } = req.body || {};
   if (!name || !String(name).trim()) return res.json({ code: 400, msg: '事件名称必填' });
   if (!webhook_url || !/^https?:\/\//.test(String(webhook_url))) return res.json({ code: 400, msg: 'Webhook URL 必须以 http:// 或 https:// 开头' });
+  // SSRF 校验：防止 webhook 指向内网/云元数据（投递记录回显响应构成带外探测 oracle）
+  try { await assertPublicHttpUrl(String(webhook_url).trim()); } catch (e) { return res.json({ code: 400, msg: `Webhook URL 非法：${e.message}` }); }
   dal.runq('INSERT INTO event_hub (name,event_type,trigger_source,match_action,match_detail_keyword,webhook_url,enabled,created_at) VALUES (?,?,?,?,?,?,?,?)',
     [String(name).trim().slice(0, 50), String(event_type || 'custom').slice(0, 30), String(trigger_source || 'audit').slice(0, 20),
      String(match_action || '').slice(0, 50), String(match_detail_keyword || '').slice(0, 100), String(webhook_url).slice(0, 500), enabled === false ? 0 : 1, now()]);
@@ -28,10 +31,16 @@ router.post('/', (req, res) => {
 });
 
 // 编辑事件定义
-router.put('/:id', (req, res) => {
+router.put('/:id', async (req, res) => {
   const row = dal.getq('SELECT * FROM event_hub WHERE id=?', [req.params.id]);
   if (!row) return res.json({ code: 404, msg: '事件不存在' });
   const { name, event_type, trigger_source, match_action, match_detail_keyword, webhook_url, enabled } = req.body || {};
+  // SSRF 校验：webhook_url 变更时验证非内网地址
+  const newUrl = String(webhook_url || '').trim();
+  if (newUrl && newUrl !== row.webhook_url) {
+    if (!/^https?:\/\//.test(newUrl)) return res.json({ code: 400, msg: 'Webhook URL 必须以 http:// 或 https:// 开头' });
+    try { await assertPublicHttpUrl(newUrl); } catch (e) { return res.json({ code: 400, msg: `Webhook URL 非法：${e.message}` }); }
+  }
   dal.runq('UPDATE event_hub SET name=?,event_type=?,trigger_source=?,match_action=?,match_detail_keyword=?,webhook_url=?,enabled=? WHERE id=?',
     [String(name || row.name).slice(0, 50), String(event_type || row.event_type).slice(0, 30),
      String(trigger_source || row.trigger_source).slice(0, 20), String(match_action || row.match_action).slice(0, 50),
@@ -60,7 +69,8 @@ router.post('/:id/test', async (req, res) => {
   if (!ev.enabled) return res.json({ code: 400, msg: '事件已停用' });
   const payload = JSON.stringify({ event: ev.name, type: ev.event_type, time: now(), source: 'manual_test' });
   try {
-    const r = await fetch(ev.webhook_url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, signal: AbortSignal.timeout(8000) });
+    // SSRF 防护：用 fetchWithRedirectGuard 替代裸 fetch（每跳复验目标地址非内网）
+    const r = await fetchWithRedirectGuard(ev.webhook_url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, signal: AbortSignal.timeout(8000) });
     const body = await r.text().catch(() => '');
     dal.runq('INSERT INTO event_deliveries (event_id,event_name,payload,status,response_code,response_body,created_at) VALUES (?,?,?,?,?,?,?)',
       [ev.id, ev.name, payload, r.ok ? 'success' : 'failed', r.status, body.slice(0, 500), now()]);

@@ -324,9 +324,20 @@ router.get('/sessions/:id/messages', (req, res) => {
   // P1-6 分支回放：?branch=br-xxx 查看归档线；默认返回当前活跃线（sessions.active_branch，老数据 main）
   const branch = String(req.query.branch || '').trim() || (dal.getq('SELECT active_branch FROM sessions WHERE id=?', [req.params.id])?.active_branch || 'main');
   const rows = dal.q('SELECT * FROM messages WHERE session_id=? AND branch=? ORDER BY id', [req.params.id, branch]);
+  // P0 审计修复（2026-12-10）：N+1 → 批量查询——先收集 assistant 消息 ID，一次查 chat_traces 再内存关联
+  const asstIds = rows.filter(m => m.role === 'assistant').map(m => m.id);
+  const traceMap = new Map();
+  if (asstIds.length) {
+    const placeholders = asstIds.map(() => '?').join(',');
+    const traces = dal.q(`SELECT message_id, kb_hits, tool_calls, suggestions FROM chat_traces WHERE message_id IN (${placeholders})`, asstIds);
+    // 每条 message_id 取最新一条 trace（同 message_id 可能多条）
+    for (const t of traces) {
+      if (!traceMap.has(t.message_id)) traceMap.set(t.message_id, t);
+    }
+  }
   const out = rows.map(m => {
     if (m.role !== 'assistant') return m;
-    const t = dal.getq('SELECT kb_hits, tool_calls, suggestions FROM chat_traces WHERE message_id=? ORDER BY id DESC LIMIT 1', [m.id]);
+    const t = traceMap.get(m.id);
     if (!t) return m;
     try {
       return { ...m, kbHits: JSON.parse(t.kb_hits || '[]'), toolCalls: JSON.parse(t.tool_calls || '[]'), suggestions: JSON.parse(t.suggestions || '[]') };

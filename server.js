@@ -243,6 +243,8 @@ apiVersion.mountApi(app, 'biz', require('./src-server/routes/biz'));
 apiVersion.mountApi(app, 'secrets', require('./src-server/routes/secrets'));
 // P2-1~3 协作房间+任务分解+人机协同（2026-11-13）
 apiVersion.mountApi(app, 'collab', require('./src-server/routes/collab'));
+// P1 事件中心（2026-12-09 对标 KYMO 补齐）：事件定义 + 出站 Webhook 投递
+apiVersion.mountApi(app, 'events', require('./src-server/routes/events'));
 // P2-4~8 专家目录+子智能体库+插件+市场Hub对接（2026-11-13）
 apiVersion.mountApi(app, 'catalog', require('./src-server/routes/catalog'));
 // U2-5 市场商品管理（智能体发行为市场可购买商品）
@@ -352,3 +354,19 @@ function shutdown(signal) {
 }
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
+
+// P0 进程级兜底（2026-12-10 审计修复）：单实例部署下未捕获异常/拒绝即全站宕机。
+// uncaughtException：记录后继续运行（Express 错误中间件已兜底 HTTP 层，这里防非 HTTP 路径崩溃）；
+// unhandledRejection：Node ≥15 默认杀进程——记录后不退出，保持服务可用。
+let _crashCount = 0;
+process.on('uncaughtException', (err) => {
+  _crashCount++;
+  console.error(`[server] uncaughtException #${_crashCount}:`, err.stack || err.message);
+  try { db.prepare('INSERT INTO err_logs (source,message,request_id,created_at) VALUES (?,?,?,?)').run('process', String(err.stack || err.message).slice(0, 2000), '', now()); } catch { }
+  // 连续 5 次崩溃进入退化模式：5s 后退出交由 PM2/容器重启拉起（防无限崩溃循环）
+  if (_crashCount >= 5) { console.error('[server] 连续崩溃超限，5s 后退出交由进程管理器重启'); setTimeout(() => process.exit(1), 5000); }
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('[server] unhandledRejection:', reason?.stack || reason);
+  try { db.prepare('INSERT INTO err_logs (source,message,request_id,created_at) VALUES (?,?,?,?)').run('process', String(reason?.stack || reason).slice(0, 2000), '', now()); } catch { }
+});
