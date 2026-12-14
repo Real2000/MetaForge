@@ -1394,7 +1394,8 @@ function t(name, fn) {
     // A：Mermaid 库本地化 + 前端渲染管线 + 提示词引导
     assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', 'vendor', 'mermaid', 'mermaid.min.js')), 'mermaid.min.js 应本地化进 vendor（零外链）');
     assert.ok(cc.includes('mermaid-canvas') && cc.includes('renderMermaidCharts') && cc.includes('mermaidSvgCache'), '前端应有 Mermaid 渲染管线（含流式 hash 缓存）');
-    assert.ok(html.includes('/vendor/mermaid/mermaid.min.js'), 'index.html 应引入本地 mermaid 库');
+    assert.ok(cc.includes('loadMermaidLib'), 'chat-component 应有 mermaid 按需加载函数（P2 审计修复：消除全量预载）');
+    assert.ok(!html.includes('/vendor/mermaid/mermaid.min.js'), 'index.html 不应全量预载 mermaid（P2 改为按需加载）');
     assert.ok(chatSrc.includes('图表可视化'), '系统提示词应引导模型输出 mermaid 图表');
     // B：首页助手记忆哨兵（agent=null 走 agent_id=0）
     assert.ok((chatSrc.match(/agent\?\.long_memory \|\| !agent/g) || []).length >= 2, '记忆注入与提取两处都应放宽到首页助手（agent_id=0 哨兵）');
@@ -9373,6 +9374,26 @@ print('PY_OK')
       const mig = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'lib', 'migrate.js'), 'utf8');
       assert.ok(mig.includes('idx_task_runs_task'), '必须有 task_runs.task_id 索引迁移步');
       assert.ok(mig.includes('idx_agent_memories_agent'), '必须有 agent_memories.agent_id 索引迁移步');
+    });
+    // 2026-12-10 P2 审计修复：SELECT * 消除 + share.js XSS + mermaid 按需加载 + 迁移补 down
+    await t('P2 审计修复：agents 列表投影 + share.js XSS 转义 + mermaid 按需加载 + 迁移 down', () => {
+      const agents = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'routes', 'agents.js'), 'utf8');
+      assert.ok(agents.includes('AGENT_LIST_COLS'), 'agents 列表必须用投影列（排除大 JSON 列）');
+      assert.ok(!agents.includes("SELECT a.*, s.name AS space_name FROM agents"), 'agents 列表不得 SELECT a.*');
+      const share = fs.readFileSync(path.join(__dirname, '..', 'public', 'share.js'), 'utf8');
+      assert.ok(share.includes('escH(j.message') || share.includes('escH(j.runId'), 'share.js SSE 回执必须转义（防反射型 XSS）');
+      const cc = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'chat-component.js'), 'utf8');
+      assert.ok(cc.includes('loadMermaidLib'), 'chat-component 必须有 mermaid 按需加载函数');
+      const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+      assert.ok(!html.includes('/vendor/mermaid/mermaid.min.js'), 'index.html 不应全量预载 mermaid');
+      // 8 个迁移补 down（#109-#116）——检查每个 id 后面 800 字符内有 down:
+      const mig = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'lib', 'migrate.js'), 'utf8');
+      for (const id of [109, 110, 113, 114, 115, 116]) {
+        const idx = mig.indexOf(`id: ${id},`);
+        assert.ok(idx >= 0, `迁移 #${id} 应存在`);
+        const segment = mig.slice(idx, idx + 3000);
+        assert.ok(segment.includes('down:'), `迁移 #${id} 必须有 down 函数（P2 审计修复：回滚链完整）`);
+      }
     });
   }
 

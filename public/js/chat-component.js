@@ -66,28 +66,51 @@ const SCENE_POOL = [
 // SVG 按 hash 缓存：流式期间 bubble innerHTML 反复重建，缓存命中瞬时恢复已渲染的图；
 // 库未加载/语法错误均回退显示源码（不产生空白，用户体验不塌）
 const mermaidSvgCache = new Map(); // hash → svg HTML（失败缓存 'FALLBACK' + 源码 HTML）
-let mermaidInited = false, mermaidInitTried = false;
+let mermaidInited = false, mermaidInitTried = false, mermaidLoading = false;
+// P2 审计修复（2026-12-10）：mermaid 按需加载——原 index.html 全量预载 ~2MB，仅对话含 mermaid 代码块时才需要
+function loadMermaidLib() {
+  if (mermaidLoading || window.mermaid) return Promise.resolve();
+  mermaidLoading = true;
+  return new Promise(resolve => {
+    const s = document.createElement('script');
+    s.src = '/vendor/mermaid/mermaid.min.js';
+    s.onload = () => { try { window.mermaid.initialize({ startOnLoad: false, theme: 'default', securityLevel: 'strict' }); mermaidInited = true; } catch { } resolve(); };
+    s.onerror = () => { mermaidLoading = false; resolve(); }; // 加载失败：resolve 让调用方走回退
+    document.head.appendChild(s);
+  });
+}
 function renderMermaidCharts(root) {
   const nodes = (root || document).querySelectorAll('.mermaid-canvas[data-mmd]');
   if (!nodes.length) return;
+  // 收集需要渲染（未缓存）的节点
+  const pending = [];
   for (const n of nodes) {
     const cached = mermaidSvgCache.get(n.dataset.mmd);
     if (cached != null) { n.innerHTML = cached; n.classList.add(cached.startsWith('FALLBACK') ? 'mermaid-fallback' : 'mermaid-done'); continue; }
     const code = n.textContent;
     if (!code || !code.trim()) continue;
-    if (!window.mermaid) { // 库未加载（离线裁剪/加载失败）：回退源码，功能不白屏
-      n.classList.add('mermaid-fallback');
-      n.innerHTML = '<pre><code>' + n.innerHTML + '</code></pre>';
-      mermaidSvgCache.set(n.dataset.mmd, 'FALLBACK<pre><code>' + n.innerHTML + '</code></pre>');
-      continue;
-    }
+    pending.push(n);
+  }
+  if (!pending.length) return;
+  // 库未加载：按需加载后再渲染（替代原全量预载）；加载失败走源码回退
+  if (!window.mermaid) {
+    loadMermaidLib().then(() => {
+      if (!window.mermaid) { for (const n of pending) { n.classList.add('mermaid-fallback'); n.innerHTML = '<pre><code>' + n.innerHTML + '</code></pre>'; mermaidSvgCache.set(n.dataset.mmd, 'FALLBACK<pre><code>' + n.innerHTML + '</code></pre>'); } return; }
+      renderMermaidNodes(pending);
+    });
+    return;
+  }
+  renderMermaidNodes(pending);
+}
+function renderMermaidNodes(pending) {
+  for (const n of pending) {
     if (!mermaidInited && !mermaidInitTried) {
       mermaidInitTried = true;
       try { window.mermaid.initialize({ startOnLoad: false, theme: 'default', securityLevel: 'strict' }); mermaidInited = true; } catch { }
     }
     if (!mermaidInited) continue;
     const id = 'mmd-' + n.dataset.mmd + '-' + Math.random().toString(36).slice(2, 6);
-    window.mermaid.render(id, code).then(({ svg }) => {
+    window.mermaid.render(id, n.textContent).then(({ svg }) => {
       mermaidSvgCache.set(n.dataset.mmd, svg);
       n.innerHTML = svg;
       n.classList.add('mermaid-done');

@@ -37,11 +37,15 @@ function promptChanged(oldAgent, newPrompt, newUserPrompt) {
 const TYPE_MAP = { enterprise: '企业智能体', digital: '数字员工', dept: '部门AI助理', other: '其他' };
 const TYPE_NAME = Object.fromEntries(Object.entries(TYPE_MAP).map(([k, v]) => [v, k]));
 
+// P2 审计修复（2026-12-10）：列表投影——排除大 JSON 列（workflow/published_workflow/tools/mcp_servers/variables/collaborators/child_ids），
+// 列表页只需展示列；详情/编辑端点仍 SELECT *（需全量）。agents 表 40+ 列含多个数十 KB JSON，SELECT * 在列表页浪费 I/O。
+const AGENT_LIST_COLS = 'a.id, a.name, a.description, a.type, a.space_id, a.category, a.prompt, a.model, a.temperature, a.context_rounds, a.max_reply, a.opening, a.opening_questions, a.kb_id, a.status, a.source, a.source_name, a.visibility, a.visible_depts, a.visible_members, a.edit_mode, a.routing_mode, a.publish_record, a.review_comment, a.is_official, a.allow_copy, a.share_token, a.share_enabled, a.share_expires_at, a.external_app_id, a.external_api_key, a.external_mode, a.owner, a.tenant_id, a.created_at, a.updated_at, s.name AS space_name';
+
 // 列表（type: enterprise/digital/dept；admin 可看全部含 draft，普通用户仅 published 且通过可见性过滤——
 // P3 协作与团队：visibility=restricted 的智能体仅创建者/协作者/指定部门成员/指定成员可见）
 router.get('/', (req, res) => {
   const { type, keyword } = req.query;
-  let sql = 'SELECT a.*, s.name AS space_name FROM agents a LEFT JOIN spaces s ON s.id=a.space_id WHERE 1=1';
+  let sql = `SELECT ${AGENT_LIST_COLS} FROM agents a LEFT JOIN spaces s ON s.id=a.space_id WHERE 1=1`;
   const args = [];
   if (type && TYPE_MAP[type]) { sql += ' AND a.type=?'; args.push(type); }
   if (req.user.role !== 'admin') { sql += ' AND a.status=?'; args.push('published'); }

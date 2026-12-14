@@ -6,6 +6,8 @@
     if (el) location.reload();
   });
   const $ = s => document.querySelector(s);
+  // P2 审计修复（2026-12-10）：XSS 防护——SSE 回执的 j.runId/j.status/j.message/j.msg 服务端回显用户输入，必须转义
+  const escH = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let info = null, sid = null, streaming = false;
 
       // V3.1 #12 嵌入（2026-11-03）：iframe 嵌入场景高度上报——浮窗组件（/embed/widget.js）监听
@@ -98,15 +100,15 @@
                 let j; try { j = JSON.parse(d.replace('data:','').trim()); } catch { continue; }
                 if (ev === 'receipt' || ev === 'done') {
                   form.innerHTML = `<div style="text-align:center;padding:32px"><div style="font-size:40px">✅</div><h2>${j.status === 'running' ? '表单已接收' : '处理完成'}</h2>
-                    <p style="color:#6b7280;font-size:14px;margin-top:8px">${ev === 'receipt' ? '任务已提交，正在执行…' : (j.message || '')}</p>
+                    <p style="color:#6b7280;font-size:14px;margin-top:8px">${ev === 'receipt' ? '任务已提交，正在执行…' : escH(j.message || '')}</p>
                     <div style="font-size:12px;color:#9ca3af;margin-top:12px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:12px;text-align:left">
-                      <b>回执信息</b><br>任务 ID：<span class="mono">${j.runId}</span><br>状态：${j.status}<br>${ev === 'done' ? '完成时间：' + (j.finishedAt || '') : ''}<br>
+                      <b>回执信息</b><br>任务 ID：<span class="mono">${escH(j.runId)}</span><br>状态：${escH(j.status)}<br>${ev === 'done' ? '完成时间：' + escH(j.finishedAt || '') : ''}<br>
                       <pre style="margin:8px 0 0;font-size:11px;background:#f3f4f6;padding:8px;border-radius:6px;max-height:200px;overflow:auto">${JSON.stringify(j.inputs || payload, null, 2)}</pre>
                     </div>
                     <button class="send-btn" data-reload style="margin-top:16px;padding:8px 28px">返回</button></div>`;
                 }
                 if (ev === 'error') {
-                  form.innerHTML = `<div style="text-align:center;padding:32px"><div style="font-size:40px">⚠️</div><h2>提交失败</h2><p style="color:#dc2626">${j.msg}</p><button class="send-btn" data-reload style="margin-top:12px">重试</button></div>`;
+                  form.innerHTML = `<div style="text-align:center;padding:32px"><div style="font-size:40px">⚠️</div><h2>提交失败</h2><p style="color:#dc2626">${escH(j.msg)}</p><button class="send-btn" data-reload style="margin-top:12px">重试</button></div>`;
                 }
               }
             }

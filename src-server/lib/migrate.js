@@ -642,7 +642,7 @@ const ALL_MIGRATIONS = [
     if (!c) {
       ctx.db.prepare("INSERT INTO tenants (id,name,status,plan,created_at) VALUES (1,'默认租户','active','enterprise',datetime('now','localtime'))").run();
     }
-  } },
+  }, down: ({ db }) => { try { db.exec('DROP TABLE IF EXISTS tenants'); } catch { } } },
   { id: 110, name: '租户域表新增 tenant_id（INTEGER DEFAULT 1）', up: (ctx) => {
     let n = 0;
     for (const tbl of TENANT_TABLES) {
@@ -650,12 +650,19 @@ const ALL_MIGRATIONS = [
       if (ctx.addColumn(tbl, 'tenant_id', 'INTEGER DEFAULT 1')) n++;
     }
     if (n) console.log(`[migrate] 租户域表 tenant_id 已补齐 ${n} 张`);
+  }, down: ({ db, dropColumn, tableExists }) => {
+    // P2 审计修复：补 down——逆序删除 tenant_id 列（数据回填见 #111，不可逆）
+    for (const tbl of TENANT_TABLES) {
+      try { if (tableExists(tbl)) dropColumn(tbl, 'tenant_id'); } catch { }
+    }
   } },
   { id: 111, name: '租户域表存量回填 tenant_id=1', up: (ctx) => {
     for (const tbl of TENANT_TABLES) {
       if (!ctx.tableExists(tbl)) continue;
       try { ctx.db.prepare(`UPDATE ${tbl} SET tenant_id=1 WHERE tenant_id IS NULL`).run(); } catch (e) { /* 忽略无 tenant_id 的表 */ }
     }
+  }, down: ({ db, ctx }) => {
+    // P2 审计修复补 down：数据回填不可逆（无法区分原始 NULL 与回填的 1），down 为 no-op 留痕
   } },
   { id: 112, name: 'spaces.owner 昵称归一化为 username', up: (ctx) => {
     // 依据 users 的 nickname→username 映射，将 spaces.owner 中的昵称改写为用户名。
@@ -668,6 +675,8 @@ const ALL_MIGRATIONS = [
       n += ctx.db.prepare('UPDATE spaces SET owner=? WHERE owner=?').run(u.username, u.nickname).changes;
     }
     if (n) console.log(`[migrate] spaces.owner 昵称归一化 ${n} 行`);
+  }, down: ({ db }) => {
+    // P2 审计修复补 down：数据归一化不可逆（昵称→用户名无法反向映射），down 为 no-op 留痕
   } },
   // MT-08（2026-11-22）：账号/角色分层——新增平台超管标记列。
   //   platform_admin=1 → 平台超管（全局免隔离，可跨租户运维）；role='admin' 且非平台超管 → 租户管理员（域内）。
@@ -679,11 +688,14 @@ const ALL_MIGRATIONS = [
     const ph = names.map(() => '?').join(',');
     const n = ctx.db.prepare(`UPDATE users SET platform_admin=1 WHERE role='admin' AND username IN (${ph}) AND COALESCE(platform_admin,0)=0`).run(...names).changes;
     if (n) console.log(`[migrate] 平台超管标记回填 ${n} 个账号`);
-  } },
+  }, down: ({ db }) => { try { db.exec('ALTER TABLE users DROP COLUMN IF EXISTS platform_admin'); } catch { } } },
   // MT-10（2026-11-22）：租户表补运营字段——开通时记录首个管理员与备注，便于运维台回显。
   { id: 114, name: 'tenants 补 admin_username/note（MT-10）', up: (ctx) => {
     ctx.addColumn('tenants', 'admin_username', "TEXT DEFAULT ''");
     ctx.addColumn('tenants', 'note', "TEXT DEFAULT ''");
+  }, down: ({ db }) => {
+    try { db.exec('ALTER TABLE tenants DROP COLUMN IF EXISTS admin_username'); } catch { }
+    try { db.exec('ALTER TABLE tenants DROP COLUMN IF EXISTS note'); } catch { }
   } },
   // === M2 / MT-12 租户级模型·密钥·配置隔离（2026-11-22）===
   // providers 由 SHARED 升级为「平台全局基线 + 租户覆盖层」：tenant_id=0 平台全局（全租户可见），>0 租户专有。
@@ -694,6 +706,11 @@ const ALL_MIGRATIONS = [
     // 默认唯一索引改为「按租户唯一」：每个租户可有各自默认供应商（全局与各租户互不干扰）
     try { ctx.db.exec('DROP INDEX IF EXISTS idx_providers_single_default'); } catch { }
     try { ctx.db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_providers_tenant_default ON providers(tenant_id, is_default) WHERE is_default=1'); } catch { }
+  }, down: ({ db }) => {
+    // P2 审计修复补 down：删 tenant_id 列 + 恢复原单默认唯一索引
+    try { db.exec('DROP INDEX IF EXISTS idx_providers_tenant_default'); } catch { }
+    try { db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_providers_single_default ON providers(is_default) WHERE is_default=1'); } catch { }
+    try { db.exec('ALTER TABLE providers DROP COLUMN IF EXISTS tenant_id'); } catch { }
   } },
   // secrets 唯一键由全局 name 改为 (name, tenant_id)：同一密钥名可在不同租户各自定义；存量键归平台全局（0）。
   { id: 116, name: 'secrets 租户隔离：唯一键改 (name,tenant_id)（MT-12）', up: (ctx) => {
@@ -733,6 +750,22 @@ const ALL_MIGRATIONS = [
     ctx.db.exec('DROP TABLE secrets;');
     ctx.db.exec('ALTER TABLE secrets__mt12 RENAME TO secrets;');
     console.log('[migrate] secrets 表已重建：(name,tenant_id) 复合唯一，存量归平台全局（tenant_id=0）');
+  }, down: ({ db }) => {
+    // P2 审计修复补 down：逆操作——重建为旧单 name 唯一结构（存量 tenant_id=0 行保留）
+    try {
+      db.exec(`CREATE TABLE secrets__mt12_down (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL UNIQUE,
+        value TEXT NOT NULL,
+        remark TEXT DEFAULT '',
+        created_at TEXT,
+        updated_at TEXT
+      );`);
+      db.exec('INSERT INTO secrets__mt12_down (id,name,value,remark,created_at,updated_at) SELECT id,name,value,remark,created_at,updated_at FROM secrets WHERE tenant_id=0');
+      db.exec('DROP TABLE secrets;');
+      db.exec('ALTER TABLE secrets__mt12_down RENAME TO secrets;');
+      console.log('[migrate] secrets 表已回滚：恢复单 name 唯一');
+    } catch (e) { /* 回滚失败不阻断（结构已变，数据安全优先） */ }
   } },
   // === M2 / MT-13 支付/订阅闭环（2026-11-22）===
   { id: 117, name: 'tenant_wallets - 租户钱包（MT-13）', table: 'tenant_wallets', createSql: `CREATE TABLE IF NOT EXISTS tenant_wallets (
