@@ -8,6 +8,7 @@ const { auth, adminOnly } = require('../lib/auth');
 const { chat, chatOnce } = require('../lib/llm');
 const { retrieve } = require('../lib/retriever');
 const { check, countHits, mask, detectPII, maskPII, detectInjection, logSecurityEvent } = require('../lib/security');
+const { safeJsonParse } = require('../lib/json-guard'); // P3 JSON 列治理：安全解析回退默认值
 const dify = require('../lib/dify');
 const coze = require('../lib/coze');
 const { buildTools, runTool, loadMcpTools, toolRiskOf, AGENT_TOOL_DENY } = require('../lib/tools');
@@ -340,7 +341,7 @@ router.get('/sessions/:id/messages', (req, res) => {
     const t = traceMap.get(m.id);
     if (!t) return m;
     try {
-      return { ...m, kbHits: JSON.parse(t.kb_hits || '[]'), toolCalls: JSON.parse(t.tool_calls || '[]'), suggestions: JSON.parse(t.suggestions || '[]') };
+      return { ...m, kbHits: safeJsonParse(t.kb_hits, []), toolCalls: safeJsonParse(t.tool_calls, []), suggestions: safeJsonParse(t.suggestions, []) };
     } catch { return m; }
   });
   res.json({ code: 0, data: { branch, list: out } });

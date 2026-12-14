@@ -9395,6 +9395,18 @@ print('PY_OK')
         assert.ok(segment.includes('down:'), `迁移 #${id} 必须有 down 函数（P2 审计修复：回滚链完整）`);
       }
     });
+    // 2026-12-10 P3 审计修复：外键 PRAGMA + JSON 列治理 + CSS 死代码清理
+    await t('P3 审计修复：foreign_keys PRAGMA + JSON guard 模块 + CSS 死代码清理', () => {
+      const dbSrc = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'db.js'), 'utf8');
+      assert.ok(dbSrc.includes("foreign_keys = ON"), 'db.js 必须启用 PRAGMA foreign_keys=ON（P3：外键约束强制前提）');
+      const jg = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'lib', 'json-guard.js'), 'utf8');
+      assert.ok(jg.includes('safeJsonParse') && jg.includes('safeJsonStringify'), '必须有 JSON guard 模块（安全解析+序列化）');
+      const chat = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'routes', 'chat.js'), 'utf8');
+      assert.ok(chat.includes('safeJsonParse'), 'chat.js 必须用 safeJsonParse 替代裸 JSON.parse（chat_traces JSON 列治理）');
+      const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'css', 'app.css'), 'utf8');
+      assert.ok(!css.includes('.legend'), 'CSS .legend 死代码应已清理');
+      assert.ok(!css.includes('var(--text-1)'), 'CSS var(--text-1) 未定义变量应已修复为 var(--text)');
+    });
   }
 
   console.log('【D1-2】专家团式并行编排 V1（任务图校验 / 拓扑分层 / 并发执行 / 单节点重跑）');

@@ -27,6 +27,10 @@ if (DB_DRIVER === 'pg') {
   // 单进程下无锁竞争，此设置无任何行为影响。
   db.pragma('busy_timeout = 5000');
   db.pragma('journal_mode = WAL');
+  // P3 审计修复（2026-12-10）：启用外键约束强制——SQLite 默认关闭，需每连接显式开启。
+  // 当前存量表无 FK 声明（应用层维护一致性），此 PRAGMA 为未来迁移声明 FK 的前提；
+  // 开启后若有孤儿行且表声明了 FK，INSERT/UPDATE 会拒绝——当前零 FK 声明故零行为变化。
+  db.pragma('foreign_keys = ON');
 }
 
 // U2-1 / N7-P2：集群多进程并发执行内联迁移「先查列→再 ALTER」时，两进程可能同时判定列不存在，
