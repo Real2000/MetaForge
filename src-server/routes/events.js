@@ -27,6 +27,8 @@ router.post('/', async (req, res) => {
   dal.runq('INSERT INTO event_hub (name,event_type,trigger_source,match_action,match_detail_keyword,webhook_url,enabled,created_at) VALUES (?,?,?,?,?,?,?,?)',
     [String(name).trim().slice(0, 50), String(event_type || 'custom').slice(0, 30), String(trigger_source || 'audit').slice(0, 20),
      String(match_action || '').slice(0, 50), String(match_detail_keyword || '').slice(0, 100), String(webhook_url).slice(0, 500), enabled === false ? 0 : 1, now()]);
+  // P1 审计修复：事件定义创建（含 webhook_url 安全配置）落审计
+  dal.runq('INSERT INTO op_logs (username,action,detail,ip,created_at) VALUES (?,?,?,?,?)', [req.user.username, '新增事件定义', name, req.ip, now()]);
   res.json({ code: 0, msg: '事件已创建' });
 });
 
@@ -46,6 +48,8 @@ router.put('/:id', async (req, res) => {
      String(trigger_source || row.trigger_source).slice(0, 20), String(match_action || row.match_action).slice(0, 50),
      String(match_detail_keyword || row.match_detail_keyword).slice(0, 100), String(webhook_url || row.webhook_url).slice(0, 500),
      enabled === false ? 0 : (enabled === true ? 1 : row.enabled), req.params.id]);
+  // P1 审计修复：事件定义更新（含 webhook_url 变更）落审计
+  dal.runq('INSERT INTO op_logs (username,action,detail,ip,created_at) VALUES (?,?,?,?,?)', [req.user.username, '编辑事件定义', `事件 #${req.params.id}`, req.ip, now()]);
   res.json({ code: 0, msg: '已保存' });
 });
 
@@ -53,6 +57,8 @@ router.put('/:id', async (req, res) => {
 router.delete('/:id', (req, res) => {
   dal.runq('DELETE FROM event_deliveries WHERE event_id=?', [req.params.id]);
   dal.runq('DELETE FROM event_hub WHERE id=?', [req.params.id]);
+  // P1 审计修复：事件删除落审计
+  dal.runq('INSERT INTO op_logs (username,action,detail,ip,created_at) VALUES (?,?,?,?,?)', [req.user.username, '删除事件定义', `事件 #${req.params.id}`, req.ip, now()]);
   res.json({ code: 0, msg: '已删除' });
 });
 

@@ -993,6 +993,17 @@ const ALL_MIGRATIONS = [
     enabled INTEGER DEFAULT 1,
     created_at TEXT
   )`, down: ({ db }) => { try { db.exec('DROP TABLE IF EXISTS provider_model_routes'); } catch { } } },
+  // === P1 审计修复索引（2026-12-10）===
+  { id: 152, name: 'task_runs.task_id 索引（P1 审计修复）', up: (ctx) => {
+    try { ctx.db.exec('CREATE INDEX IF NOT EXISTS idx_task_runs_task ON task_runs(task_id)'); } catch { /* 方言兼容兜底 */ }
+  }, down: ({ db }) => {
+    try { db.exec('DROP INDEX IF EXISTS idx_task_runs_task'); } catch { /* 对称 no-op */ }
+  } },
+  { id: 153, name: 'agent_memories.agent_id 索引（P1 审计修复）', up: (ctx) => {
+    try { ctx.db.exec('CREATE INDEX IF NOT EXISTS idx_agent_memories_agent ON agent_memories(agent_id)'); } catch { /* 方言兼容兜底 */ }
+  }, down: ({ db }) => {
+    try { db.exec('DROP INDEX IF EXISTS idx_agent_memories_agent'); } catch { /* 对称 no-op */ }
+  } },
 ];
 
 module.exports = {

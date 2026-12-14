@@ -62,6 +62,8 @@ function clearLoginAttempts(username) {
 
 // P5.30 安全止血：登录接口按 IP 限流（此前可无限暴力尝试；与 share/openapi 同一套滑动窗口实现，10 次/分钟/IP）
 const loginLimiter = createLimiter({ name: 'login', windowMs: 60000, max: 10, keyFn: clientIp, msg: '登录尝试过于频繁，请 1 分钟后再试' });
+// P1 审计修复：register 限流（防邀请码枚举 + DB 写放大）
+const registerLimiter = createLimiter({ name: 'register', windowMs: 60000, max: 5, keyFn: clientIp, msg: '注册请求过于频繁，请 1 分钟后再试' });
 
 router.post('/login', loginLimiter, async (req, res) => {
   const { username, password, captcha_id, captcha_code } = req.body || {};
@@ -303,9 +305,14 @@ router.post('/invites', auth, adminOnly, (req, res) => {
 });
 
 // 被邀请用户使用邀请码注册
-router.post('/register', async (req, res) => {
+router.post('/register', registerLimiter, async (req, res) => {
   const { username, password, nickname, invite_code } = req.body || {};
   if (!username || !password || !invite_code) return res.json({ code: 400, msg: '缺少必要参数' });
+  // P1 审计修复：输入格式校验（与 users.js 同口径）
+  const UNAME_RE = /^[a-zA-Z0-9_]{3,20}$/;
+  if (!UNAME_RE.test(String(username))) return res.json({ code: 400, msg: '用户名需 3~20 位字母/数字/下划线' });
+  if (String(password).length < 6) return res.json({ code: 400, msg: '密码至少 6 位' });
+  const nicknameTrim = String(nickname || username).slice(0, 30);
   let codeInfo = dal.getq('SELECT * FROM invited_users WHERE invite_code=? AND enabled=1', [invite_code]);
   if (!codeInfo) return res.json({ code: 400, msg: '邀请码无效' });
   // 检查过期
@@ -317,7 +324,7 @@ router.post('/register', async (req, res) => {
   if (exists) return res.json({ code: 400, msg: '用户名已被占用' });
   // 创建新用户
   const pwdHash = await hashPwdAsync(password);
-  dal.runq('INSERT INTO users (username, password, nickname, role, dept, quota_total, status, must_change_pwd, created_at) VALUES (?,?,?,?,?,?,1,0,datetime(\'now\',\'localtime\'))', [username, pwdHash, nickname || username, codeInfo.role, codeInfo.dept, codeInfo.quota_total]);
+  dal.runq('INSERT INTO users (username, password, nickname, role, dept, quota_total, status, must_change_pwd, created_at) VALUES (?,?,?,?,?,?,1,0,datetime(\'now\',\'localtime\'))', [username, pwdHash, nicknameTrim, codeInfo.role, codeInfo.dept, codeInfo.quota_total]);
   // 增加邀请码使用计数
   dal.runq('UPDATE invited_users SET use_count=use_count+1, updated_at=datetime(\'now\',\'localtime\') WHERE id=?', [codeInfo.id]);
   // 记录注册日志

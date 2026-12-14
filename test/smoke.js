@@ -8100,10 +8100,11 @@ print('PY_OK')
         assert.ok(dl.ok && (dl.headers.get('content-type') || '').includes('gzip') || dl.ok, 'SDK tgz 应可下载');
         const dl2 = await fetch(base + '/downloads/agent_platform_sdk-1.0.0-py3-none-any.whl');
         assert.ok(dl2.ok, 'SDK whl 应可下载');
-        // /api/api-docs/sdk 清单与规范契约
-        const sdkJ = await (await fetch(base + '/api/api-docs/sdk')).json();
+        // /api/api-docs/sdk 清单与规范契约（P1 审计修复后需鉴权——用 admin token）
+        const adminToken = sign({ uid: 1, tv: 0, role: 'admin' });
+        const sdkJ = await (await fetch(base + '/api/api-docs/sdk', { headers: { Authorization: 'Bearer ' + adminToken } })).json();
         assert.ok(sdkJ.code === 0 && sdkJ.data.downloads.length >= 2, 'SDK 清单应含两个产物');
-        const spec = await (await fetch(base + '/api/api-docs/openapi.json')).json();
+        const spec = await (await fetch(base + '/api/api-docs/openapi.json', { headers: { Authorization: 'Bearer ' + adminToken } })).json();
         assert.strictEqual(spec.openapi, '3.1.0', 'BE-B4：全站规范应升级为 OpenAPI 3.1');
         assert.ok(spec.paths['/openapi/v1/chat/completions'] && spec.paths['/openapi/v1/chat/completions'].post, '规范应含 chat/completions POST 定义');
         assert.ok(spec.paths['/openapi/v1/models'] && spec.paths['/openapi/v1/models'].get, '规范应含 models GET 定义');
@@ -9356,6 +9357,22 @@ print('PY_OK')
       const app = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'app.js'), 'utf8');
       assert.ok(app.includes('/admin/review'), 'app.js 必须注册审核中心路由');
       assert.ok(app.includes('审核中心'), 'app.js 侧边栏必须有审核中心入口');
+    });
+    // 2026-12-10 P1 审计修复：api-docs 鉴权 + register 限流校验 + SSO/events 审计 + 索引
+    await t('P1 审计修复：api-docs 鉴权 + register 限流校验 + SSO/events 审计 + 索引', () => {
+      const docs = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'routes', 'api-docs.js'), 'utf8');
+      assert.ok(docs.includes('router.use(auth, adminOnly)'), 'api-docs 必须挂 adminOnly 鉴权（曾完全无鉴权）');
+      const auth = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'routes', 'auth.js'), 'utf8');
+      assert.ok(auth.includes('registerLimiter'), 'register 必须有限流（防邀请码枚举+DB写放大）');
+      assert.ok(auth.includes('UNAME_RE') || auth.includes('USERNAME_RE'), 'register 必须有用户名格式校验');
+      assert.ok(auth.includes("String(password).length < 6"), 'register 必须有密码长度校验');
+      const sso = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'routes', 'sso.js'), 'utf8');
+      assert.ok(sso.includes("'新增 SSO 提供方'") || sso.includes("'编辑 SSO 提供方'"), 'SSO 创建/编辑必须落 op_logs 审计');
+      const ev = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'routes', 'events.js'), 'utf8');
+      assert.ok(ev.includes("'新增事件定义'") || ev.includes("'编辑事件定义'"), '事件创建/编辑必须落 op_logs 审计');
+      const mig = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'lib', 'migrate.js'), 'utf8');
+      assert.ok(mig.includes('idx_task_runs_task'), '必须有 task_runs.task_id 索引迁移步');
+      assert.ok(mig.includes('idx_agent_memories_agent'), '必须有 agent_memories.agent_id 索引迁移步');
     });
   }
 

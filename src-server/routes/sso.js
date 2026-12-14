@@ -87,6 +87,8 @@ router.post('/', async (req, res) => {
     name, String(b.display_name || ''), String(b.issuer || ''), String(b.client_id || ''), encrypted,
     String(b.authorization_url || ''), String(b.token_url || ''), String(b.userinfo_url || ''),
     String(b.scopes || ''), String(b.type || 'oidc'), String(b.provider_type || 'custom')]);
+  // P1 审计修复：SSO 提供方创建涉及 client_secret 加密落库与登录链路变更，必须落审计
+  dal.runq('INSERT INTO op_logs (username,action,detail,ip,created_at) VALUES (?,?,?,?,?)', [req.user.username, '新增 SSO 提供方', name, req.ip, now()]);
   res.json({ code: 0, msg: '已创建' });
 });
 
@@ -107,6 +109,8 @@ router.put('/:id', async (req, res) => {
     authorization_url=?,token_url=?,userinfo_url=?,scopes=?,type=?,provider_type=?,updated_at=datetime('now','localtime') WHERE id=?`, [String(b.name || ''), String(b.display_name || ''), String(b.issuer || ''), String(b.client_id || ''),
       updatedSecret, String(b.authorization_url || ''), String(b.token_url || ''), String(b.userinfo_url || ''),
       String(b.scopes || ''), String(b.type || 'oidc'), String(b.provider_type || old.provider_type || 'custom'), req.params.id]);
+  // P1 审计修复：SSO 提供方更新（含密钥变更）落审计
+  dal.runq('INSERT INTO op_logs (username,action,detail,ip,created_at) VALUES (?,?,?,?,?)', [req.user.username, '编辑 SSO 提供方', `提供方 #${req.params.id}（密钥${secret && secret !== '••••••••' ? '已更新' : '未改'}）`, req.ip, now()]);
   res.json({ code: 0, msg: '已保存' });
 });
 
@@ -117,6 +121,8 @@ router.post('/:id/toggle', (req, res) => {
   if (!old) return res.json({ code: 404, msg: 'SSO 提供方不存在' });
   const next = old.enabled ? 0 : 1;
   dal.runq('UPDATE sso_providers SET enabled=?,updated_at=datetime(\'now\',\'localtime\') WHERE id=?', [next, old.id]);
+  // P1 审计修复：SSO 启停落审计
+  dal.runq('INSERT INTO op_logs (username,action,detail,ip,created_at) VALUES (?,?,?,?,?)', [req.user.username, next ? '启用 SSO' : '停用 SSO', `提供方 #${old.id}`, req.ip, now()]);
   res.json({ code: 0, data: { enabled: !!next } });
 });
 
@@ -124,6 +130,8 @@ router.post('/:id/toggle', (req, res) => {
 router.delete('/:id', (req, res) => {
   if (req.user.role !== 'admin') return res.status(403).json({ code: 403, msg: '需要管理员权限' });
   dal.runq('DELETE FROM sso_providers WHERE id=?', [req.params.id]);
+  // P1 审计修复：SSO 删除落审计
+  dal.runq('INSERT INTO op_logs (username,action,detail,ip,created_at) VALUES (?,?,?,?,?)', [req.user.username, '删除 SSO 提供方', `提供方 #${req.params.id}`, req.ip, now()]);
   res.json({ code: 0, msg: '已删除' });
 });
 

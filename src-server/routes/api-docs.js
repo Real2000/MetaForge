@@ -17,8 +17,10 @@ const fs = require('fs');
 const path = require('path');
 const { buildGlobalOpenApi } = require('../lib/api-doc');
 const { PLATFORM_VERSION, API_VERSION, OPENAPI_VERSION, SDK_VERSION } = require('../lib/version');
+const { auth, adminOnly } = require('../lib/auth'); // P1 审计修复：api-docs 曾完全无鉴权，匿名可拉取全站路由规范
 
 const router = express.Router();
+router.use(auth, adminOnly); // P1 审计修复：全站 OpenAPI 规范含 admin 端点清单，必须鉴权
 
 /** SDK 信息区块（文档页展示下载与三行代码用法） */
 function sdkDownloads() {
