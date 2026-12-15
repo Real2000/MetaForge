@@ -29,6 +29,28 @@ router.get('/providers', (req, res) => {
   res.json({ code: 0, data: providers });
 });
 
+/** SSO 授权入口（2026-12-15 补全）：生成 state → 302 跳转到 IdP 授权页 */
+router.get('/authorize', (req, res) => {
+  const providerId = Number(req.query.provider_id);
+  const redirect = String(req.query.redirect || '').slice(0, 500);
+  if (!providerId || !redirect) return res.json({ code: 400, msg: '缺少 provider_id 或 redirect' });
+  const provider = dal.getq('SELECT * FROM sso_providers WHERE id=? AND enabled=1', [providerId]);
+  if (!provider) return res.json({ code: 400, msg: 'SSO 提供商不存在或未启用' });
+  // 生成 state（一次性，15 分钟过期）+ nonce（OIDC）
+  const { state, nonce } = generateState(providerId, redirect, provider.type || 'oidc');
+  // 构造授权 URL
+  const params = new URLSearchParams({
+    client_id: provider.client_id,
+    redirect_uri: `${req.protocol}://${req.get('host')}/api/auth/sso/callback`,
+    state,
+    scope: provider.scopes || 'openid',
+    response_type: 'code',
+  });
+  if (nonce) params.set('nonce', nonce);
+  const authUrl = `${provider.authorization_url}?${params.toString()}`;
+  res.redirect(authUrl);
+});
+
 /** OAuth2 授权码回调（POST，非 GET 回调，适配前端发起的最终回调请求） */
 router.post('/callback', callbackLimiter, async (req, res) => {
   const { state, code, provider_id } = req.body || {};
