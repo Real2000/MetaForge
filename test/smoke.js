@@ -9419,6 +9419,16 @@ print('PY_OK')
       const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
       assert.ok(html.includes("data-theme") && html.includes('ap_theme'), 'index.html 必须有防闪白内联脚本');
     });
+    // 2026-12-15 折叠屏+鸿蒙适配（全端适配补齐）
+    await t('折叠屏+鸿蒙适配：展开态断点 + 触摸目标44px + touch-action + format-detection', () => {
+      const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'css', 'app.css'), 'utf8');
+      assert.ok(css.includes('min-width: 600px) and (max-width: 800px)'), 'CSS 必须有折叠屏展开态断点（600-800px）');
+      assert.ok(css.includes('max-width: 360px)'), 'CSS 必须有折叠屏合上态断点（<360px）');
+      assert.ok(css.includes('min-height: 44px'), 'CSS 必须有触摸目标 ≥44px（coarse pointer 设备）');
+      assert.ok(css.includes('touch-action: manipulation'), 'CSS 必须有 touch-action: manipulation（防双击缩放）');
+      const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+      assert.ok(html.includes('format-detection'), 'index.html 必须有 format-detection meta（鸿蒙/折叠屏防自动识别）');
+    });
   }
 
   console.log('【D1-2】专家团式并行编排 V1（任务图校验 / 拓扑分层 / 并发执行 / 单节点重跑）');

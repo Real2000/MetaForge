@@ -767,6 +767,43 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   .modal-body { padding-left: calc(20px + env(safe-area-inset-left, 0px)); padding-right: calc(20px + env(safe-area-inset-right, 0px)); }
 }
 
+/* ===== 折叠屏 + 鸿蒙适配（2026-12-15 全端适配补齐） ===== */
+/* 折叠屏展开态（600~800px）：手机合上 → 平板展开，过渡区间优化双栏布局 */
+@media (min-width: 600px) and (max-width: 800px) and (pointer: coarse) {
+  .grid-2, .grid-3 { grid-template-columns: 1fr 1fr; }
+  .sidebar { width: 200px; } /* 展开态侧栏比手机宽、比平板窄 */
+  .chat-layout { min-height: 360px; }
+}
+/* 折叠屏合上态（<360px 小折叠屏）：极致紧凑 */
+@media (max-width: 360px) and (pointer: coarse) {
+  .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  .btn { min-height: 40px; padding: 8px 14px; }
+  .sidebar { width: 56px; }
+  .sidebar .nav-txt { display: none; }
+}
+/* 触摸目标 ≥44px（折叠屏/鸿蒙 coarse pointer 设备）：按钮/可点区域最小高度 */
+@media (hover: none) and (pointer: coarse) {
+  .btn { min-height: 44px; }
+  .btn.sm { min-height: 38px; }
+  .nav-item { min-height: 44px; }
+  .sess-item { min-height: 44px; }
+  .agent-card { min-height: 88px; }
+  .skill-btn { min-height: 44px; }
+  .mobile-menu-btn { min-width: 44px; min-height: 44px; }
+  .side-fold-btn { min-width: 44px; min-height: 44px; }
+}
+/* 鸿蒙/折叠屏触摸优化：全局 touch-action 防双击缩放 + 滚动惯性 + 禁止长按选中 */
+@media (pointer: coarse) {
+  body { touch-action: manipulation; }
+  .table-wrap, .chat-tools .left, .skill-bar { -webkit-overflow-scrolling: touch; }
+  .msg, .agent-card, .sess-item { -webkit-user-select: none; user-select: none; }
+  img, video, canvas { -webkit-touch-callout: none; }
+}
+/* 折叠屏铰链安全区：展开态避免铰链区域内容（中间 1px 安全间隙由系统 safe-area 处理，此处补内容避让） */
+@media (min-width: 600px) and (max-width: 800px) and (pointer: coarse) {
+  .modal-body, .content { padding-left: calc(16px + env(safe-area-inset-left, 0px)); padding-right: calc(16px + env(safe-area-inset-right, 0px)); }
+}
+
 /* ---- 网络环境：离线提示条（JS 控显隐，样式在此）---- */
 .offline-bar { position: fixed; top: 0; left: 0; right: 0; z-index: 300; background: #b45309; color: #fff; font-size: 13px; text-align: center; padding: 8px 12px; transform: translateY(-100%); transition: transform .2s; }
 .offline-bar.show { transform: none; }
