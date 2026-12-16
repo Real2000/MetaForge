@@ -6,8 +6,18 @@ import { t, getLang, setLang } from './i18n.js';
 // <html lang> 跟随界面语言（P3 多语言）
 document.documentElement.lang = getLang() === 'en' ? 'en' : 'zh-CN';
 
-// 主题机制退役后清理旧存量偏好（浅色唯一外观，2026-11-11；一次性移除，幂等无副作用）
-try { localStorage.removeItem('ap_theme'); } catch { }
+// 主题机制（2026-12-15 全端适配补齐）：auto（跟随系统）/ light / dark 三档
+// localStorage 记忆用户选择；auto 时由 CSS @media prefers-color-scheme 接管
+const THEME_KEY = 'ap_theme';
+function getTheme() { try { return localStorage.getItem(THEME_KEY) || 'auto'; } catch { return 'auto'; } }
+function setTheme(v) { try { localStorage.setItem(THEME_KEY, v); } catch { } }
+function applyTheme(theme) {
+  if (theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+  else if (theme === 'light') document.documentElement.setAttribute('data-theme', 'light');
+  else document.documentElement.removeAttribute('data-theme');
+}
+// 启动时立即应用（防闪白——CSS 变量在首屏前就位）
+applyTheme(getTheme());
 
 // 路由层 destroy 生命周期：页面模块 render() 可返回 { destroy }，切页时统一清理（防 monitor 轮询/canvas 监听器泄漏）
 let currentDestroy = null;
@@ -97,13 +107,25 @@ function renderNav(list, currentPath) {
   return list.filter(n => !n.pa || u.platform_admin).map(n => `<a class="nav-item ${currentPath.startsWith(n.href.slice(1)) ? 'active' : ''}" href="${n.href}" title="${t(n.label)}"><i class="ic">${n.ic}</i><span class="nav-txt">${t(n.label)}</span></a>`).join('');
 }
 
-/** 语言切换按钮（顶栏与对话页侧栏共用） */
+/** 语言+主题切换按钮（顶栏与对话页侧栏共用） */
 function prefToggleHTML() {
-  return `<button class="btn sm" id="langBtn" title="${t('切换中英文 / Switch language')}">${getLang() === 'en' ? 'EN' : '中'}</button>`;
+  const theme = getTheme();
+  const themeIcon = theme === 'dark' ? '🌙' : theme === 'light' ? '☀️' : '🖥️';
+  return `<button class="btn sm" id="langBtn" title="${t('切换中英文 / Switch language')}">${getLang() === 'en' ? 'EN' : '中'}</button>
+    <button class="btn sm" id="themeBtn" title="${t('切换深色/浅色模式 / Toggle dark mode')}">${themeIcon}</button>`;
 }
 function mountPrefToggles() {
   const lb = document.getElementById('langBtn');
   if (lb) lb.onclick = () => { setLang(getLang() === 'en' ? 'zh' : 'en'); location.reload(); };
+  // 主题切换：cycle auto → light → dark → auto
+  const tb = document.getElementById('themeBtn');
+  if (tb) tb.onclick = () => {
+    const cur = getTheme();
+    const next = cur === 'auto' ? 'light' : cur === 'light' ? 'dark' : 'auto';
+    setTheme(next);
+    applyTheme(next);
+    location.reload();
+  };
 }
 
 /* ---------------- B·侧边栏收起（2026-12-08 对齐 TeleAgent 客户端壳） ---------------- */

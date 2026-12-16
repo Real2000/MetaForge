@@ -2692,6 +2692,7 @@ const EN = {
   // ---------- C1 第十四批：零星收尾（market 空态/app 导航与语言按钮/security 批量导入占位） ----------
   '我的设备': 'My Devices',
   '切换中英文 / Switch language': 'Switch language',
+  '切换深色/浅色模式 / Toggle dark mode': 'Toggle dark/light mode',
   '词汇1&#10;词汇2&#10;词汇3': 'word1&#10;word2&#10;word3',
   '内置工具区需要新版服务端': 'Built-in tools area needs a newer server',
   '当前服务端为融合前旧版本（未返回 builtin_tools 字段）——重启 3210 服务（node server.js）后刷新本页即可': 'The server is a pre-merge legacy build (no builtin_tools field) — restart the 3210 service (node server.js) and refresh this page',

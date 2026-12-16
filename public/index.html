@@ -2,6 +2,8 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
+  <!-- 深色模式防闪白：在 CSS 加载前应用 data-theme（localStorage 记忆用户选择） -->
+  <script>(function(){try{var t=localStorage.getItem('ap_theme');if(t==='dark')document.documentElement.setAttribute('data-theme','dark');else if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
   <!-- P5.21 全设备适配：viewport-fit=cover 配合 env(safe-area-inset-*) 撑开刘海屏 -->
   <!-- P5.22 折叠屏：interactive-widget=resizes-content 让 Android 键盘弹起时视口收缩、输入框不被遮挡（折叠机分屏小窗尤其重要） -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">

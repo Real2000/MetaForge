@@ -9407,6 +9407,18 @@ print('PY_OK')
       assert.ok(!css.includes('.legend'), 'CSS .legend 死代码应已清理');
       assert.ok(!css.includes('var(--text-1)'), 'CSS var(--text-1) 未定义变量应已修复为 var(--text)');
     });
+    // 2026-12-15 深色模式（全端适配补齐）
+    await t('深色模式：CSS 变量覆盖 + 主题切换按钮 + 防闪白', () => {
+      const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'css', 'app.css'), 'utf8');
+      assert.ok(css.includes('prefers-color-scheme: dark'), 'CSS 必须有 prefers-color-scheme: dark 深色变量覆盖');
+      assert.ok(css.includes('[data-theme="dark"]'), 'CSS 必须有 [data-theme="dark"] 手动深色覆盖');
+      assert.ok(css.includes('[data-theme="light"]'), 'CSS 必须有 [data-theme="light"] 手动浅色覆盖');
+      const app = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'app.js'), 'utf8');
+      assert.ok(app.includes('getTheme') && app.includes('setTheme') && app.includes('applyTheme'), 'app.js 必须有主题管理函数');
+      assert.ok(app.includes('themeBtn'), 'app.js 必须有主题切换按钮');
+      const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+      assert.ok(html.includes("data-theme") && html.includes('ap_theme'), 'index.html 必须有防闪白内联脚本');
+    });
   }
 
   console.log('【D1-2】专家团式并行编排 V1（任务图校验 / 拓扑分层 / 并发执行 / 单节点重跑）');

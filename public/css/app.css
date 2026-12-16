@@ -31,6 +31,68 @@
   --sidebar-active: #e2e8f5;
   --sidebar-selected-text: #7b9aff;
 }
+
+/* ===== 深色模式（2026-12-15 全端适配补齐） =====
+ * 跟随系统（prefers-color-scheme: dark）+ 手动切换（[data-theme="dark"]）双通道；
+ * 手动选择优先于系统偏好（data-theme 属性 > media query）。 */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1117;
+    --card: #1a1d27;
+    --text: #e8eaf0;
+    --text-2: #9ca3af;
+    --text-3: #8b95a5;
+    --text-4: #4b5563;
+    --border: #2a2e3a;
+    --border-light: #232730;
+    --surface-2: #1e2129;
+    --surface-3: #252833;
+    --brand-light: #1e2a5e;
+    --shadow: 0 1px 2px rgba(0,0,0,.3);
+    --shadow-hover: 0 4px 14px rgba(0,0,0,.4);
+    --shadow-lg: 0 16px 44px rgba(0,0,0,.5);
+    --focus-ring: rgba(123,154,255,.2);
+    --sidebar-active: #1e2a4a;
+  }
+}
+/* 手动深色（data-theme="dark"）——覆盖系统偏好 */
+:root[data-theme="dark"] {
+  --bg: #0f1117;
+  --card: #1a1d27;
+  --text: #e8eaf0;
+  --text-2: #9ca3af;
+  --text-3: #8b95a5;
+  --text-4: #4b5563;
+  --border: #2a2e3a;
+  --border-light: #232730;
+  --surface-2: #1e2129;
+  --surface-3: #252833;
+  --brand-light: #1e2a5e;
+  --shadow: 0 1px 2px rgba(0,0,0,.3);
+  --shadow-hover: 0 4px 14px rgba(0,0,0,.4);
+  --shadow-lg: 0 16px 44px rgba(0,0,0,.5);
+  --focus-ring: rgba(123,154,255,.2);
+  --sidebar-active: #1e2a4a;
+}
+/* 手动浅色（data-theme="light"）——覆盖系统深色偏好 */
+:root[data-theme="light"] {
+  --bg: #f6f7fa;
+  --card: #ffffff;
+  --text: #10131c;
+  --text-2: #6b7280;
+  --text-3: #6e7480;
+  --text-4: #d1d5db;
+  --border: #e5e7eb;
+  --border-light: #f1f3f5;
+  --surface-2: #f3f4f6;
+  --surface-3: #f9fafb;
+  --brand-light: #e9eefd;
+  --shadow: 0 1px 2px rgba(18,28,68,.05);
+  --shadow-hover: 0 4px 14px rgba(18,28,68,.08);
+  --shadow-lg: 0 16px 44px rgba(14,26,82,.14);
+  --focus-ring: rgba(36,82,228,.16);
+  --sidebar-active: #e2e8f5;
+}
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { height: 100%; }
 body { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif; background: var(--bg); color: var(--text); font-size: 13.5px; line-height:1.6; -webkit-font-smoothing: antialiased; }

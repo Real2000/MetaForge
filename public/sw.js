@@ -11,7 +11,7 @@
  *   （即任何会被 STATIC_CACHE 缓存的资源变更），发版前必须 bump SW_VERSION，否则用户端拿旧缓存。
  * 提交前自检：git diff --name-only HEAD~1 | grep -E '^public/(js|css|vendor|sw\.js|index\.html)' 命中则必须改本常量。
  */
-const SW_VERSION = 'm5-v24'; // 2026-12-10 bump24：P3 审计修复——foreign_keys PRAGMA + JSON guard 模块 + CSS 死代码清理
+const SW_VERSION = 'm5-v25'; // 2026-12-15 bump25：深色模式——CSS 变量覆盖 + 主题切换按钮（auto/light/dark）+ 防闪白
 const STATIC_CACHE = `ap-static-${SW_VERSION}`;
 const NEVER_CACHE = [/^\/api\//, /\/sse/, /\/stream/, /\/files\/download/, /\?[^\s]*download/];
 

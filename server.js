@@ -77,7 +77,7 @@ const APP_CSP = [
   "img-src 'self' data: blob: https:",
   "media-src 'self' data: blob: https:",
   "style-src 'self' 'unsafe-inline'",
-  "script-src 'self' 'sha256-oGD2uyNSmMD6VGRDxrkSEJEoM0Ruuw/T/1+hRDIJm2A='",
+  "script-src 'self' 'sha256-udLtacY9aA2HAWtHb8F8C0PUs1cBFJjZgbMjyJO6QPA=' 'sha256-Ie0Em7gcB8zgpIzlFo9af0DHO1hOl11vqjUlVr3W4gw='",
   "connect-src 'self' ws: wss:",
   "frame-src 'self' https: data: blob:",
   "worker-src 'self' blob:",
