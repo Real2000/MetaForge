@@ -5,6 +5,31 @@ export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+/** P3 兼容（2026-12-15）：微信内置浏览器 window.open 受限——降级为弹窗显示 URL 供手动复制 */
+export function safeOpen(url, name) {
+  // 微信/QQ 内置浏览器可能拦截 window.open（返回 null 或抛异常）
+  try {
+    const w = window.open(url, '_blank', 'noopener');
+    if (w) return; // 成功打开
+  } catch { /* 降级到弹窗 */ }
+  // 降级：弹窗显示 URL + 复制按钮
+  modal({
+    title: name ? `${t('请在浏览器中打开')}：${esc(name)}` : t('请在浏览器中打开'),
+    body: `<div style="font-size:13px;line-height:1.8;color:var(--text-2)">
+      ${t('当前浏览器限制了打开新窗口，请复制以下链接到浏览器地址栏打开：')}<br>
+      <div style="margin-top:8px;padding:10px 12px;background:var(--surface-2);border-radius:8px;font-family:monospace;font-size:12px;word-break:break-all;user-select:all">${esc(url)}</div>
+      <button class="btn sm" style="margin-top:10px" data-copy>${t('复制链接')}</button>
+    </div>`,
+    foot: `<button class="btn primary" data-close>${t('知道了')}</button>`,
+    onMount(mask, close) {
+      mask.querySelector('[data-close]').onclick = close;
+      mask.querySelector('[data-copy]').onclick = () => {
+        try { navigator.clipboard.writeText(url); toast(t('已复制'), 'ok'); } catch { toast(t('复制失败，请手动选择'), 'err'); }
+      };
+    },
+  });
+}
+
 /* ---------------- 图表主题色（全站浅色唯一外观，P5.23 三态机制已随暗色模式退役） ----------------
  * Canvas 手绘图表无法吃 CSS 变量，统一在此取色 */
 export function chartColors() {

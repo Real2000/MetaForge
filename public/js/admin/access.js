@@ -1,6 +1,6 @@
 /** 后台-接入管理：第三方智能体平台（Coze/Dify）纳管 */
 import { api } from '../api.js';
-import { esc, toast, modal, confirmBox } from '../ui.js';
+import { esc, toast, modal, confirmBox, safeOpen } from '../ui.js';
 import { t } from '../i18n.js';
 
 const TYPE_LABEL = { coze: t('Coze 扣子'), dify: 'Dify', custom: t('自定义') };
@@ -43,8 +43,7 @@ export async function render(el) {
       const p = platforms.find(x => x.id === +b.dataset.jump);
       try {
         const j = await api(`/platforms/${p.id}/jump`, { method: 'POST' });
-        window.open(j.data.url, '_blank', 'noopener');
-        toast(t('已跳转到 {name} 搭建页').replace('{name}', p.name), 'info');
+        safeOpen(j.data.url, p.name);
       } catch (e) { toast(e.message, 'err'); }
     });
 

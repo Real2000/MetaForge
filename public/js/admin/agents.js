@@ -1,6 +1,6 @@
 /** 后台-智能体管理：列表（卡片/表格）+ 空间 + 测评 + 外挂搭建 */
 import { api, getToken } from '../api.js';
-import { esc, toast, modal, confirmBox } from '../ui.js';
+import { esc, toast, modal, confirmBox, safeOpen } from '../ui.js';
 import { t } from '../i18n.js';
 
 export async function render(el) {
@@ -853,8 +853,7 @@ export async function render(el) {
       const p = platforms.find(x => x.id === +b.dataset.jump);
       try {
         const j = await api(`/platforms/${p.id}/jump`, { method: 'POST' });
-        window.open(j.data.url, '_blank', 'noopener');
-        toast(t('已跳转到 {n} 搭建页，完成后回来点「同步智能体」').replace('{n}', p.name), 'info');
+        safeOpen(j.data.url, p.name);
       } catch (e) { toast(e.message, 'err'); }
     });
     pane.querySelectorAll('[data-sync]').forEach(b => b.onclick = async () => {

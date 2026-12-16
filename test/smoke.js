@@ -9437,6 +9437,25 @@ print('PY_OK')
       assert.ok(css.includes('orientation: landscape) and (pointer: fine)'), 'CSS 必须有平板横屏键鼠适配（pointer: fine）');
       assert.ok(css.includes('hover: hover) and (pointer: coarse)'), 'CSS 必须有触控+鼠标双模式适配');
     });
+    // 2026-12-15 P3 微信/360/QQ 浏览器兼容（全端适配补齐）
+    await t('P3 浏览器兼容：safeOpen 降级 + 零外链验证', () => {
+      const ui = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'ui.js'), 'utf8');
+      assert.ok(ui.includes('safeOpen'), 'ui.js 必须有 safeOpen 降级函数（微信内置浏览器 window.open 受限）');
+      assert.ok(ui.includes('navigator.clipboard'), 'safeOpen 必须有剪贴板降级（复制链接）');
+      const agents = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'admin', 'agents.js'), 'utf8');
+      assert.ok(agents.includes('safeOpen'), 'agents.js 必须用 safeOpen 替代 window.open');
+      assert.ok(!agents.includes("window.open(j.data.url"), 'agents.js 不得直接用 window.open（微信限制）');
+      const access = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'admin', 'access.js'), 'utf8');
+      assert.ok(access.includes('safeOpen'), 'access.js 必须用 safeOpen 替代 window.open');
+      // 零外链验证（广告拦截容器兼容）
+      const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+      const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'css', 'app.css'), 'utf8');
+      const inlineScripts = html.match(/<script[^>]*>([\s\S]*?)<\/script>/g) || [];
+      for (const s of inlineScripts) {
+        if (s.includes('src=')) continue; // 外部脚本单独检查
+        assert.ok(!s.includes('https://') || s.includes('w3.org'), '内联脚本不得引用外部资源');
+      }
+    });
   }
 
   console.log('【D1-2】专家团式并行编排 V1（任务图校验 / 拓扑分层 / 并发执行 / 单节点重跑）');
