@@ -9429,6 +9429,14 @@ print('PY_OK')
       const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
       assert.ok(html.includes('format-detection'), 'index.html 必须有 format-detection meta（鸿蒙/折叠屏防自动识别）');
     });
+    // 2026-12-15 P2 字体无障碍 + 外接设备（全端适配补齐）
+    await t('P2 字体无障碍 + 外接设备：prefers-contrast + 大字号 + 平板键鼠双模式', () => {
+      const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'css', 'app.css'), 'utf8');
+      assert.ok(css.includes('prefers-contrast: more'), 'CSS 必须有 prefers-contrast: more 高对比度适配');
+      assert.ok(css.includes('font-size: max('), 'CSS 必须有大字号自适应（font-size: max()）');
+      assert.ok(css.includes('orientation: landscape) and (pointer: fine)'), 'CSS 必须有平板横屏键鼠适配（pointer: fine）');
+      assert.ok(css.includes('hover: hover) and (pointer: coarse)'), 'CSS 必须有触控+鼠标双模式适配');
+    });
   }
 
   console.log('【D1-2】专家团式并行编排 V1（任务图校验 / 拓扑分层 / 并发执行 / 单节点重跑）');

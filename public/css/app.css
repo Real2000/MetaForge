@@ -760,6 +760,30 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 /* 主文字对比度：正文灰从 #6b7280 提到 #5b6472（对浅背景 4.5:1+，WCAG AA）；次要文字保持层次 */
 .text-2, .crumb { color: #5b6472; }
 
+/* ===== P2 字体无障碍（2026-12-15 全端适配补齐） =====
+ * 系统字号放大（iOS/Android 无障碍大字号）：跟随系统 font-size 偏好自动放大布局
+ * 高对比度模式（prefers-contrast: more）：加深文字/边框对比度 */
+@media (prefers-contrast: more) {
+  :root {
+    --text: #000;
+    --text-2: #333;
+    --text-3: #555;
+    --border: #888;
+    --border-light: #aaa;
+    --focus-ring: rgba(36,82,228,.3);
+  }
+  .btn { border-width: 2px; }
+  .card { border-width: 2px; }
+}
+/* 系统大字号适配：body font-size 放大时布局不破版（rem/em 自适应 + 弹性布局兜底） */
+@media (min-resolution: 1dppx) {
+  :root { font-size: max(13.5px, 1rem); }
+}
+/* 用户手动放大字号（浏览器 zoom / 系统大字号）：弹性布局自动适应，不强制 overflow hidden */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
 /* ---- 系统级：横屏安全区（iPhone 横屏刘海在左右；竖屏底部已处理）---- */
 @media (orientation: landscape) and (pointer: coarse) {
   .sidebar { padding-left: env(safe-area-inset-left, 0px); }
@@ -918,3 +942,24 @@ html.embed .content { padding: 0 !important; }
 .mermaid-src summary:hover { color: var(--brand); }
 .mermaid-src pre { margin: 8px 12px 10px; }
 .mermaid-err { font-size: 11px; color: #dc2626; padding: 4px 12px 8px; }
+
+/* ===== P2 外接设备适配（2026-12-15 全端适配补齐） ===== */
+/* 平板横屏接键鼠：hover 可用（区别于纯触控）——恢复 hover 效果 + 鼠标光标 */
+@media (orientation: landscape) and (pointer: fine) {
+  .nav-item:hover, .agent-card:hover, .sess-item:hover { background: var(--surface-2); }
+  .btn:hover { opacity: .88; }
+  body { cursor: default; }
+}
+/* 触控+鼠标双模式设备（平板/折叠屏）：hover 降级——触控点击不触发 hover 残留 */
+@media (hover: hover) and (pointer: fine) {
+  .btn, .nav-item, .agent-card, .sess-item, .skill-btn { cursor: pointer; }
+}
+/* 外接键盘导航：Tab 键聚焦元素可见（已有 :focus-visible 全局规则，此处补 iPad 键盘场景） */
+@media (pointer: fine) {
+  .skip-link:focus { top: 8px; }
+}
+/* PC 触控屏（Surface 等）：pointer: coarse 但有 hover——触摸目标放大 + hover 保留 */
+@media (hover: hover) and (pointer: coarse) {
+  .btn { min-height: 40px; }
+  .nav-item { min-height: 42px; }
+}
