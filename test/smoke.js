@@ -9456,6 +9456,19 @@ print('PY_OK')
         assert.ok(!s.includes('https://') || s.includes('w3.org'), '内联脚本不得引用外部资源');
       }
     });
+    // 2026-12-18 密码显示/隐藏切换（全端适配）
+    await t('密码显示/隐藏切换：mountPwdToggles + 眼睛按钮 CSS', () => {
+      const ui = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'ui.js'), 'utf8');
+      assert.ok(ui.includes('mountPwdToggles'), 'ui.js 必须有 mountPwdToggles 自动挂载函数');
+      assert.ok(ui.includes('pwd-toggle'), 'ui.js 必须有眼睛按钮元素');
+      const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'css', 'app.css'), 'utf8');
+      assert.ok(css.includes('.pwd-toggle'), 'CSS 必须有 .pwd-toggle 眼睛按钮样式');
+      assert.ok(css.includes('.pwd-wrap'), 'CSS 必须有 .pwd-wrap 包装容器样式');
+      const app = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'app.js'), 'utf8');
+      assert.ok(app.includes('mountPwdToggles'), 'app.js 必须调用 mountPwdToggles');
+      const login = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'login.js'), 'utf8');
+      assert.ok(login.includes('mountPwdToggles'), 'login.js 必须调用 mountPwdToggles');
+    });
   }
 
   console.log('【D1-2】专家团式并行编排 V1（任务图校验 / 拓扑分层 / 并发执行 / 单节点重跑）');

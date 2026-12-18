@@ -1,5 +1,5 @@
 import { api, setLogin } from './api.js';
-import { esc, toast, modal } from './ui.js';
+import { esc, toast, modal, mountPwdToggles } from './ui.js';
 import { t, getLang, setLang } from './i18n.js';
 
 /** 弱口令强制改密（P0 安全）：登录后检测 must_change_pwd 弹窗改密，不可跳过 */
@@ -16,6 +16,7 @@ function forceChangePwd(user, token) {
         <div class="form-item"><label>${t('确认新密码')}</label><input class="input" id="npwd2" type="password" autocomplete="new-password" placeholder="${t('再次输入新密码')}"></div>`,
       foot: `<button class="btn primary" id="pwdSave" style="width:100%;justify-content:center">${t('确认修改并进入平台')}</button>`,
       onMount(mask) {
+        mountPwdToggles(mask); // 2026-12-18：密码显示/隐藏切换
         mask.querySelector('.modal-close').style.display = 'none'; // 不可跳过
         mask.style.onclick = null;
         mask.addEventListener('click', e => e.stopPropagation()); // 禁点遮罩关闭
@@ -134,6 +135,7 @@ export async function render(root) {
     } catch { img.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--text-3);font-size:11px">' + t('加载失败') + '</div>'; }
   }
   root.querySelector('#captchaImg').onclick = loadCaptcha;
+  mountPwdToggles(root); // 2026-12-18：登录页密码显示/隐藏切换
   await loadCaptcha();
 
   form.addEventListener('submit', async e => {

@@ -963,3 +963,11 @@ html.embed .content { padding: 0 !important; }
   .btn { min-height: 40px; }
   .nav-item { min-height: 42px; }
 }
+
+/* ===== 密码显示/隐藏切换（2026-12-18 全端适配） ===== */
+.pwd-wrap { position: relative; }
+.pwd-wrap .input { padding-right: 40px; }
+.pwd-toggle { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; border: none; background: none; cursor: pointer; color: var(--text-3); font-size: 16px; line-height: 1; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 6px; transition: color .15s, background .15s; }
+.pwd-toggle:hover { color: var(--brand); background: var(--surface-2); }
+.pwd-toggle:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+@media (hover: none) and (pointer: coarse) { .pwd-toggle { width: 36px; height: 36px; } }

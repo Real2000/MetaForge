@@ -1,6 +1,6 @@
 /** Hash 路由 + 双布局（前台/后台）+ 语言切换 */
 import { api, getToken, getUser, logout, setLogin } from './api.js';
-import { esc, toast, modal, confirmBox } from './ui.js';
+import { esc, toast, modal, confirmBox, mountPwdToggles } from './ui.js';
 import { t, getLang, setLang } from './i18n.js';
 
 // <html lang> 跟随界面语言（P3 多语言）
@@ -351,6 +351,7 @@ async function route() {  const hash = location.hash || '#/home';
     mountPwdChange();
     // 主题/语言切换（P3）：顶栏与对话页侧栏按钮绑定
     mountPrefToggles();
+    mountPwdToggles(); // 2026-12-18：密码显示/隐藏切换自动挂载
     const box = document.getElementById('pageContent') || app.querySelector('.main');
     const mod = await conf.page();
     try {
@@ -587,6 +588,7 @@ function mountPwdChange() {
         <style>.u-pwd-form label{display:block;font-size:12px;color:var(--text-3);margin:12px 0 4px}</style>`,
       foot: `<button class="btn" data-cancel>${t('取消')}</button><button class="btn primary" data-save>${t('确认修改')}</button>`,
       onMount(mask, close) {
+        mountPwdToggles(mask); // 2026-12-18：密码显示/隐藏切换
         mask.querySelector('[data-cancel]').onclick = close;
         mask.querySelector('[data-save]').onclick = async () => {
           const oldPwd = mask.querySelector('#oldPwd').value;

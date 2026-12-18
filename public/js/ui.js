@@ -30,6 +30,33 @@ export function safeOpen(url, name) {
   });
 }
 
+/** 密码显示/隐藏切换（2026-12-18 全端适配）：自动扫描所有 input[type=password] 并插入眼睛按钮 */
+export function mountPwdToggles(root) {
+  const scope = root || document;
+  scope.querySelectorAll('input[type="password"]').forEach(inp => {
+    if (inp.parentElement?.classList.contains('pwd-wrap')) return; // 已挂载
+    // 包装容器
+    const wrap = document.createElement('div');
+    wrap.className = 'pwd-wrap';
+    inp.parentNode.insertBefore(wrap, inp);
+    wrap.appendChild(inp);
+    // 眼睛按钮
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'pwd-toggle';
+    btn.setAttribute('aria-label', '显示密码');
+    btn.textContent = '👁';
+    btn.onclick = () => {
+    const show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    btn.textContent = show ? '🙈' : '👁';
+    btn.setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
+    if (inp.value) inp.focus(); // 切回时保持焦点
+    };
+    wrap.appendChild(btn);
+  });
+}
+
 /* ---------------- 图表主题色（全站浅色唯一外观，P5.23 三态机制已随暗色模式退役） ----------------
  * Canvas 手绘图表无法吃 CSS 变量，统一在此取色 */
 export function chartColors() {
