@@ -288,7 +288,6 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .login-card { width: 420px; background: var(--card, #fff); border-radius: 20px; padding: 40px 36px; margin: auto 8%; position: relative; z-index: 1; box-shadow: 0 32px 90px rgba(4,10,40,.5); }
 .login-card h2 { font-size: 22px; margin-bottom: 4px; }
 .login-card .sub { color: var(--text-3); font-size: 13px; margin-bottom: 26px; }
-.login-card .demo-tip { margin-top: 18px; background: #eef2fd; border: 1px dashed rgba(124,150,255,.6); border-radius: 8px; padding: 10px 12px; font-size: 12px; color: #1a3fc2; line-height: 1.7; }
 
 /* ---------- 对话 ---------- */
 /* chat 页布局修复（体验优化批次收尾）：home/chat 均为 front/chat 布局，chat-layout 不应再基于
@@ -675,7 +674,6 @@ img, video, canvas { -webkit-touch-callout: none; }
 /* 超窄登录卡再收紧，演示提示字号降档避免溢出 */
 @media (max-width: 480px) {
   .login-card { margin: auto 18px; padding: 26px 18px; }
-  .login-card .demo-tip { font-size: 11px; }
 }
 
 /* ============ P5.22 折叠屏适配（2026-10-26）：双折叠/三折叠展开态（561-800 紧凑双栏档） + 半折短屏 ============ */
