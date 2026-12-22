@@ -67,6 +67,11 @@ export async function render(el) {
     <div class="desc">${t('内置工具、技能资产、工作流模版、MCP 工具与异构应用的统一入口——工具开箱即用，技能一键克隆，收藏高频资产。')}</div>
     <div style="margin-top:8px"><span class="tag blue" id="mkStats">${t('加载中…')}</span></div>
   </div>
+  <!-- 校本场景模板（2026-12-22）：补齐 3 个需 MCP/管理系统项目的平台侧支撑 -->
+  <div class="card" style="margin-bottom:14px;padding:16px 18px">
+    <h3 style="margin:0 0 4px">🏫 ${t('校本场景模板')} <span class="sub" style="font-size:12px;color:var(--text-3)">${t('巡检诊断/业财协同/实训管理开箱即用——智能体+数据库表+工作流一键创建')}</span></h3>
+    <div id="schoolTplGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:12px"></div>
+  </div>
   <div class="card" style="padding:14px 18px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
     <div class="seg" id="mkTabs">
       <button data-t="tools">${t('内置工具')}</button>
@@ -629,4 +634,45 @@ return `<div class="agent-card" data-plugin-id="plat_${x.platform_type}_${x.app_
 
   await load();          // 主端点：本地四区（首屏快，F5）
   loadPlatforms();       // 异构清单异步加载（不 await，不阻塞首屏；结果按当前 tab 决定是否重绘）
+  loadSchoolTemplates(); // 校本场景模板异步加载
+}
+
+/** 校本场景模板：加载 + 渲染 + 一键创建 */
+async function loadSchoolTemplates() {
+  const grid = document.getElementById('schoolTplGrid');
+  if (!grid) return;
+  try {
+    const j = await api('/templates/school');
+    const templates = (j.data && j.data.templates) || [];
+    grid.innerHTML = templates.map(tp => `
+      <div style="border:1px solid var(--border);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;align-items:center;gap:8px">
+          <span style="font-size:22px">${tp.icon}</span>
+          <b style="font-size:13.5px">${esc(tp.title)}</b>
+          <span class="tag blue" style="font-size:10px;margin-left:auto">${esc(tp.project || '')}</span>
+        </div>
+        <div style="font-size:12px;color:var(--text-2);line-height:1.6;min-height:56px">${esc(tp.description)}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn sm primary" data-school-create="${tp.id}">${t('一键创建')}</button>
+        </div>
+        <div style="font-size:11px;color:var(--text-3);line-height:1.5">📚 ${esc(tp.kb_guide || '')}</div>
+      </div>`).join('') || `<div style="grid-column:1/-1" class="empty-box"><div class="big">🏫</div>${t('暂无校本场景模板')}</div>`;
+    grid.querySelectorAll('[data-school-create]').forEach(btn => btn.onclick = async () => {
+      try {
+        const r = await api(`/templates/school/${btn.dataset.schoolCreate}/create`, { method: 'POST' });
+        modal({
+          title: t('创建完成'),
+          body: `<div style="font-size:13px;line-height:2;color:var(--text)">
+            ${t('智能体「{n}」已创建（草稿态）').replace('{n}', esc(r.data.name))}<br>
+            ${r.data.tables?.length ? t('数据库表已创建：{n} 张').replace('{n}', r.data.tables.length) + '<br>' : ''}
+            ${r.data.workflow ? t('工作流草稿已生成，可在智能体编排页导入画布') + '<br>' : ''}
+            ${t('下一步：上传知识库文档（按指引），然后发布智能体')}
+          </div>`,
+          foot: `<button class="btn primary" data-close>${t('知道了')}</button>`,
+        });
+      } catch (e) { toast(e.message, 'err'); }
+    });
+  } catch (e) {
+    grid.innerHTML = `<div style="grid-column:1/-1" class="empty-box"><div class="big">⚠️</div>${t('校本模板加载失败')}：${esc(e.message)}</div>`;
+  }
 }

@@ -9469,6 +9469,20 @@ print('PY_OK')
       const login = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'login.js'), 'utf8');
       assert.ok(login.includes('mountPwdToggles'), 'login.js 必须调用 mountPwdToggles');
     });
+    // 2026-12-22 校本场景模板（补齐 3 个需 MCP/管理系统项目）
+    await t('校本场景模板：SCHOOL_TEMPLATES + /school API + market.js 渲染', () => {
+      const tpl = fs.readFileSync(path.join(__dirname, '..', 'src-server', 'routes', 'templates.js'), 'utf8');
+      assert.ok(tpl.includes('SCHOOL_TEMPLATES'), 'templates.js 必须定义 SCHOOL_TEMPLATES 校本模板数组');
+      assert.ok(tpl.includes("router.get('/school'"), 'templates.js 必须有 /school 列表端点');
+      assert.ok(tpl.includes("router.post('/school/:id/create'"), 'templates.js 必须有 /school/:id/create 一键创建端点');
+      assert.ok(tpl.includes('inspection-diagnosis'), '必须包含巡检诊断模板');
+      assert.ok(tpl.includes('finance-collab'), '必须包含业财协同模板');
+      assert.ok(tpl.includes('training-share'), '必须包含实训共享模板');
+      assert.ok(tpl.includes('device-upgrade'), '必须包含设备升级模板');
+      const market = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'front', 'market.js'), 'utf8');
+      assert.ok(market.includes('loadSchoolTemplates'), 'market.js 必须有 loadSchoolTemplates 加载函数');
+      assert.ok(market.includes('schoolTplGrid'), 'market.js 必须有校本模板网格容器');
+    });
   }
 
   console.log('【D1-2】专家团式并行编排 V1（任务图校验 / 拓扑分层 / 并发执行 / 单节点重跑）');

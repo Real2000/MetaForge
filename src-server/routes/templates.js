@@ -194,5 +194,127 @@ router.get('/desktop', (req, res) => {
   });
 });
 
+// ========== 校本场景模板（2026-12-22）：补齐 3 个需 MCP/管理系统项目的平台侧支撑 ==========
+// 每个模板 = 智能体配置（prompt）+ 工作流草稿（画布导入 JSON）+ 数据库表种子（内建数据库）+ 知识库建设指引
+const SCHOOL_TEMPLATES = [
+  {
+    id: 'inspection-diagnosis',
+    icon: '🛤️',
+    title: '铁道基础设施巡检诊断',
+    project: '铁道工电学院 #4',
+    category: '巡检诊断',
+    description: '病害判识问答 + 检测规程检索 + 检测数据解读 + 巡检报告生成。数据解读通过工作流上传检测数据文件实现（无需外部系统对接）。',
+    prompt: '你是铁路基础设施巡检诊断教学助手。功能：①病害判识与等级判定问答（依据知识库中的检测规程与判识标准）；②检测规程、技术规范智能检索；③检测数据解读——用户上传检测数据文件（CSV/JSON），你解读数据含义、判断异常模式；④辅助生成巡检/检测报告草稿。严格基于知识库回答，数据解读时先确认数据格式再分析。',
+    workflow: {
+      name: '检测数据解读与报告生成',
+      nodes: [
+        { id: 'start', type: 'start', position: [80, 200], data: { outputs: [{ name: 'data_file', type: 'file' }, { name: 'issue', type: 'text' }] } },
+        { id: 'kb', type: 'knowledge', position: [320, 120], data: { kb_id: '{{kb}}', query: '{{issue}}' } },
+        { id: '解读', type: 'llm', position: [560, 200], data: { prompt: '你是铁路检测数据分析专家。用户上传了检测数据文件（data_file）和问题（issue）。请：1) 确认数据格式与字段含义；2) 逐项解读数据，判断是否存在异常模式；3) 依据知识库中的判识标准给出病害等级判定建议；4) 生成巡检报告草稿。', model: 'deepseek-chat' } },
+        { id: 'end', type: 'end', position: [800, 200], data: { inputs: [{ name: 'report', source: '解读', source_handle: 'text' }] } },
+      ],
+      edges: [{ id: 'e1', source: 'start', target: 'kb' }, { id: 'e2', source: 'kb', target: '解读' }, { id: 'e3', source: '解读', target: 'end' }],
+    },
+    db_tables: [],
+    kb_guide: '上传：①铁路检测规程与病害判识标准（Word/PDF）；②现场典型病害案例文档；③结构健康监测算法说明。数据解读工作流需绑定本知识库。',
+  },
+  {
+    id: 'finance-collab',
+    icon: '💰',
+    title: '高校业财协同财务智能体',
+    project: '经济管理学院 #7',
+    category: '财务协同',
+    description: '财务政策问答 + 凭证草稿生成 + 银行流水匹配 + 报表编制 + 报销预检。凭证与流水处理通过上传数据文件 + 工作流实现（无需财务系统 API 对接；核算/支付由财务人员确认）。',
+    prompt: '你是高校财务协同教学助手。功能：①财务政策查询（依据知识库中的学校财务制度）；②原始凭证信息提取——用户上传凭证数据文件，你提取关键信息、分类经济业务、匹配会计科目、生成记账凭证草稿；③银行流水匹配——用户上传流水文件与台账文件，你逐项匹配、定位差异；④报表草稿编制——多来源数据清洗汇总生成报表草稿；⑤报销材料预检——依据制度检查材料完整性并生成补充清单。所有输出均为草稿，最终由财务人员确认。',
+    workflow: {
+      name: '凭证草稿生成与流水匹配',
+      nodes: [
+        { id: 'start', type: 'start', position: [80, 200], data: { outputs: [{ name: 'voucher_file', type: 'file' }, { name: 'match_files', type: 'file' }, { name: 'issue', type: 'text' }] } },
+        { id: '政策检索', type: 'knowledge', position: [320, 100], data: { kb_id: '{{kb}}', query: '{{issue}}' } },
+        { id: '凭证处理', type: 'llm', position: [560, 160], data: { prompt: '处理用户上传的凭证数据文件（voucher_file）：1) 提取关键信息（日期/金额/往来单位/业务摘要）；2) 经济业务分类；3) 匹配会计科目；4) 生成记账凭证草稿（含借方/贷方分录）。输出标准会计凭证格式。', model: 'qwen-plus' } },
+        { id: '流水匹配', type: 'llm', position: [560, 300], data: { prompt: '对比用户上传的银行流水文件与业务台账（match_files）：逐项匹配金额/日期/往来单位，标记未达账项与差异，生成差异定位清单与待处理事项汇总。', model: 'qwen-plus' } },
+        { id: 'end', type: 'end', position: [800, 220], data: { inputs: [{ name: '凭证草稿', source: '凭证处理', source_handle: 'text' }, { name: '差异清单', source: '流水匹配', source_handle: 'text' }] } },
+      ],
+      edges: [{ id: 'e1', source: 'start', target: '政策检索' }, { id: 'e2', source: '政策检索', target: '凭证处理' }, { id: 'e3', source: 'start', target: '流水匹配' }, { id: 'e4', source: '凭证处理', target: 'end' }, { id: 'e5', source: '流水匹配', target: 'end' }],
+    },
+    db_tables: [],
+    kb_guide: '上传：①学校财务管理制度与报销标准；②会计科目表；③票据管理规范；④财务流程文档。凭证生成与流水匹配均基于上传文件工作流实现。',
+  },
+  {
+    id: 'training-share',
+    icon: '🏫',
+    title: '实训场所开放共享管理',
+    project: '教务处 #11',
+    category: '资源管理',
+    description: '资源台账（内建数据库）+ 预约审批（工作流）+ 绩效统计分析（AI）+ 安全准入管理。台账与预约用平台内建数据库+工作流实现，替代独立管理系统。',
+    prompt: '你是实训场所开放共享管理助手。功能：①资源台账管理——通过内建数据库表维护实训室/设备台账；②预约审批——教师提交预约申请（工作流），系统按规则审批并记录；③绩效统计分析——按时间段统计利用率/服务人次/安全记录，AI 生成分析报告；④安全准入管理——记录准入培训与检查结果；⑤成果展示——汇总开放共享成果数据。所有台账数据通过平台内建数据库维护。',
+    workflow: {
+      name: '预约申请审批流',
+      nodes: [
+        { id: 'start', type: 'start', position: [80, 200], data: { outputs: [{ name: 'apply_form', type: 'text' }] } },
+        { id: '审批', type: 'llm', position: [320, 200], data: { prompt: '你是实训场所预约审批助手。解析预约申请（apply_form）：①申请内容（实训室/设备/时间/用途）；②合规检查（是否冲突/设备可用/安全准入）；③审批决策（通过/驳回+理由）；④生成审批记录文本（供台账表登记）。', model: 'qwen-plus' } },
+        { id: 'end', type: 'end', position: [560, 200], data: { inputs: [{ name: '审批记录', source: '审批', source_handle: 'text' }] } },
+      ],
+      edges: [{ id: 'e1', source: 'start', target: '审批' }, { id: 'e2', source: '审批', target: 'end' }],
+    },
+    db_tables: [
+      { name: 'training_rooms', display_name: '实训室台账', columns: [{ name: 'room_name', type: 'text' }, { name: 'equipment', type: 'text' }, { name: 'status', type: 'text' }, { name: 'updated_at', type: 'text' }] },
+      { name: 'reservations', display_name: '预约记录', columns: [{ name: 'applicant', type: 'text' }, { name: 'room', type: 'text' }, { name: 'purpose', type: 'text' }, { name: 'approve_result', type: 'text' }, { name: 'created_at', type: 'text' }] },
+    ],
+    kb_guide: '上传：①实训室管理制度；②开放共享管理办法；③安全准入规范。台账与预约数据通过内建数据库表维护。',
+  },
+  {
+    id: 'device-upgrade',
+    icon: '🔧',
+    title: '设备条件升级与技能评价',
+    project: '教务处 #12',
+    category: '设备管理',
+    description: '设备台账（内建数据库）+ 实训项目库 + 技能训练支撑 + 技能评价分析（AI）+ 成果固化。台账与项目库用平台内建数据库实现，替代独立管理系统。',
+    prompt: '你是实训设备与技能评价管理助手。功能：①设备台账管理——通过内建数据库表维护设备清单（编号/位置/状态/更新记录）；②实训项目库——维护项目与设备关联；③技能训练支撑——按设备条件推荐实训项目；④技能评价分析——汇总过程数据，AI 生成技能评价分析报告；⑤成果固化推广——汇总优秀案例。所有台账数据通过平台内建数据库维护。',
+    workflow: {
+      name: '技能评价分析',
+      nodes: [
+        { id: 'start', type: 'start', position: [80, 200], data: { outputs: [{ name: 'eval_data', type: 'text' }] } },
+        { id: '分析', type: 'llm', position: [320, 200], data: { prompt: '你是技能评价分析专家。基于训练过程数据（eval_data）：①汇总各项目技能达成情况；②识别共性薄弱环节；③生成技能提升建议；④输出评价分析报告。', model: 'deepseek-chat' } },
+        { id: 'end', type: 'end', position: [560, 200], data: { inputs: [{ name: '评价报告', source: '分析', source_handle: 'text' }] } },
+      ],
+      edges: [{ id: 'e1', source: 'start', target: '分析' }, { id: 'e2', source: '分析', target: 'end' }],
+    },
+    db_tables: [
+      { name: 'devices', display_name: '设备台账', columns: [{ name: 'device_no', type: 'text' }, { name: 'location', type: 'text' }, { name: 'status', type: 'text' }, { name: 'updated_at', type: 'text' }] },
+      { name: 'projects', display_name: '实训项目库', columns: [{ name: 'project_name', type: 'text' }, { name: 'required_devices', type: 'text' }, { name: 'status', type: 'text' }] },
+    ],
+    kb_guide: '上传：①设备管理制度；②技能评价标准；③实训项目规范。台账数据通过内建数据库表维护。',
+  },
+];
+
+// 校本场景模板列表
+router.get('/school', (req, res) => {
+  res.json({ code: 0, data: { templates: SCHOOL_TEMPLATES } });
+});
+
+// 从校本模板一键创建：智能体 + 内建数据库表（工作流草稿返回供画布导入）
+router.post('/school/:id/create', (req, res) => {
+  const t = SCHOOL_TEMPLATES.find(x => x.id === req.params.id);
+  if (!t) return res.json({ code: 404, msg: '模板不存在' });
+  const suffix = (req.body || {}).name_suffix || '';
+  const name = t.title + (suffix ? `-${suffix}` : '');
+  const spaceId = dal.getq('SELECT id FROM spaces WHERE type=? AND owner=? LIMIT 1', ['personal', req.user.username])?.id || 0;
+  const info = dal.runq(`INSERT INTO agents (name,description,type,space_id,category,prompt,model,temperature,context_rounds,max_reply,opening,opening_questions,kb_id,status,source,tools,created_at,updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,datetime('now','localtime'),datetime('now','localtime'))`, [name, t.description, 'other', spaceId, t.category, t.prompt, 'qwen-plus', 0.3, 10, 2048, '', JSON.stringify([]), null, 'draft', 'self', JSON.stringify([])]);
+  const agentId = Number(info.lastInsertRowid);
+  // 创建内建数据库表种子
+  const createdTables = [];
+  for (const tbl of (t.db_tables || [])) {
+    try {
+      const ti = dal.runq(`INSERT INTO app_tables (name,display_name,description,columns,max_rows,owner,created_at,updated_at)
+        VALUES (?,?,?,?,?,?,?,?)`, [tbl.name, tbl.display_name || '', '校本模板种子表', JSON.stringify(tbl.columns || []), 5000, req.user.username, now(), now()]);
+      createdTables.push({ name: tbl.name, id: Number(ti.lastInsertRowid) });
+    } catch (e) { /* 表已存在则跳过 */ }
+  }
+  dal.runq('INSERT INTO op_logs (username,action,detail,ip,created_at) VALUES (?,?,?,?,?)', [req.user.username, '从校本模板创建', `${name}（模板：${t.id}，表：${createdTables.length}个）`, req.ip, now()]);
+  res.json({ code: 0, data: { id: agentId, name, tables: createdTables, workflow: t.workflow || null, kb_guide: t.kb_guide || '' } });
+});
+
 module.exports = router;
 module.exports.TEMPLATES = TEMPLATES; // 商业化 insights 复用同一份模板定义
