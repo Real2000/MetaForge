@@ -281,8 +281,8 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .login-left { flex: 1.1; color: #fff; display: flex; flex-direction: column; justify-content: center; padding: 0 8%; position: relative; z-index: 1; }
 .login-left h1 { font-size: 38px; margin: 22px 0 14px; letter-spacing: -.5px; }
 .login-left p { color: #bdc9ef; font-size: 15px; line-height: 1.9; max-width: 460px; }
-.login-left .logo-row { display: flex; align-items: center; gap: 14px; font-size: 20px; font-weight: 700; }
-.login-left .logo-row .mark { width: 46px; height: 46px; border-radius: 13px; background: linear-gradient(135deg, var(--brand), var(--brand-glow)); box-shadow: 0 8px 26px rgba(36,82,228,.5); display: flex; align-items: center; justify-content: center; font-size: 22px; }
+.login-left .logo-row { display: flex; align-items: center; gap: 14px; font-size: 20px; font-weight: 600; letter-spacing: .5px; }
+.login-left .logo-row .mark { width: 50px; height: 50px; border-radius: 14px; background: #367BFF; box-shadow: 0 0 0 3px rgba(54,123,255,.15), 0 6px 20px rgba(54,123,255,.35); display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 800; color: #fff; font-family: 'Inter', -apple-system, 'PingFang SC', sans-serif; }
 .login-feats { margin-top: 34px; display: flex; gap: 12px; flex-wrap: wrap; }
 .login-feats span { background: rgba(255,255,255,.08); border: 1px solid rgba(148,166,255,.24); padding: 7px 14px; border-radius: 20px; font-size: 13px; color: #dbe4ff; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
 .login-card { width: 420px; background: var(--card, #fff); border-radius: 20px; padding: 40px 36px; margin: auto 8%; position: relative; z-index: 1; box-shadow: 0 32px 90px rgba(4,10,40,.5); }
@@ -668,7 +668,7 @@ img, video, canvas { -webkit-touch-callout: none; }
   .login-wrap { height: 100vh; height: 100dvh; flex-direction: column; }
   .login-left { flex: none; justify-content: flex-start; padding: calc(24px + env(safe-area-inset-top, 0px)) 6% 0; }
   .login-left h1, .login-left p, .login-feats { display: none; }
-  .login-left .logo-row .mark { width: 38px; height: 38px; border-radius: 11px; font-size: 19px; }
+  .login-left .logo-row .mark { width: 40px; height: 40px; border-radius: 12px; font-size: 20px; }
   .login-card { width: auto; max-width: 420px; margin: auto; padding: 30px 22px; border-radius: 16px; }
 }
 /* 超窄登录卡再收紧，演示提示字号降档避免溢出 */
