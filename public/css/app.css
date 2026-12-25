@@ -274,10 +274,10 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .pager { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 14px; font-size: 13px; color: var(--text-2); }
 .pager button { padding: 5px 10px; }
 
-/* ---------- 登录页（Forge Ink：墨蓝深底 + 工程蓝图网格隐喻「锻造智能体的平台」） ---------- */
-.login-wrap { height: 100vh; height: 100dvh; display: flex; background: linear-gradient(135deg, #070b1c 0%, #0d1741 52%, #14246e 100%); position: relative; overflow: hidden; }
-.login-wrap::before { content: ''; position: absolute; right: 0; top: 0; width: 58%; height: 100%; background-image: linear-gradient(rgba(124,150,255,.09) 1px, transparent 1px), linear-gradient(90deg, rgba(124,150,255,.09) 1px, transparent 1px); background-size: 44px 44px; -webkit-mask-image: radial-gradient(760px 560px at 68% 38%, #000 25%, transparent 74%); mask-image: radial-gradient(760px 560px at 68% 38%, #000 25%, transparent 74%); }
-.login-wrap::after { content: ''; position: absolute; width: 640px; height: 640px; border-radius: 50%; background: radial-gradient(closest-side, rgba(64,98,255,.22), transparent); bottom: -220px; left: -120px; }
+/* ---------- 登录页（2026-12-25：线框数字空间背景图） ---------- */
+.login-wrap { height: 100vh; height: 100dvh; display: flex; background: url('/login-bg.jpg') center / cover no-repeat, #070b1c; position: relative; overflow: hidden; }
+.login-wrap::before { content: ''; position: absolute; inset: 0; background: rgba(7,11,28,.25); z-index: 0; } /* 轻微深色叠加保文字可读 */
+.login-wrap::after { display: none; }
 .login-center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; position: relative; z-index: 1; padding: 20px; }
 .logo-svg-center { height: 132px; width: auto; max-width: 420px; filter: drop-shadow(0 6px 20px rgba(0,0,0,.3)) brightness(1.08) saturate(1.15); }
 .login-card { width: 420px; max-width: 100%; background: var(--card, #fff); border-radius: 22px; padding: 40px 36px; position: relative; z-index: 1; box-shadow: 0 24px 80px rgba(4,10,40,.45), 0 0 0 1px rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08); }
