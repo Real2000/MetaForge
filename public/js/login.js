@@ -68,17 +68,11 @@ export async function render(root) {
   root.innerHTML = `
   <div class="login-wrap">
     <div class="pref-float"><span class="pref-lang">${getLang() === 'en' ? 'EN' : '中'}</span></div>
-    <div class="login-left">
-      <img src="/logo-wordmark.svg" class="logo-svg" alt="MetaForge">
-      <h1>${t('一站式企业 AI 办公入口')}</h1>
-      <p>${t('以企业智能体、数字员工、部门 AI 助理为组合的智能体矩阵，融合知识库检索增强、定时任务调度与多供应商模型接入，让员工无需适配多系统即可通过 AI 高效开展工作。')}</p>
-      <div class="login-feats">
-        <span>🤖 ${t('智能体矩阵')}</span><span>📚 知识库 RAG</span><span>⏰ ${t('定时任务')}</span><span>🧠 ${t('多模型接入')}</span><span>🛡️ 安全合规</span>
-      </div>
-    </div>
-    <div class="login-card">
-      <h2>${t('欢迎登录')}</h2>
-      <div class="sub">${t('请使用平台账号登录')}</div>
+    <div class="login-center">
+      <img src="/logo-wordmark.png" class="logo-svg-center" alt="MetaForge">
+      <div class="login-card">
+        <h2>${t('欢迎登录')}</h2>
+        <div class="sub">${t('请使用平台账号登录')}</div>
       <form id="loginForm">
         <div class="form-item">
           <label>${t('账号')}</label>
@@ -97,6 +91,7 @@ export async function render(root) {
         </div>
         <button class="btn primary" type="submit" style="width:100%;justify-content:center;padding:11px;font-size:14px;margin-top:6px" id="loginBtn">${t('登 录')}</button>
       </form>
+    </div>
     </div>
   </div>
   <div class="icp-login"><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">蜀ICP备2026078072号-1</a></div>
