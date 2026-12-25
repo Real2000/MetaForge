@@ -94,7 +94,10 @@ export async function render(root) {
     </div>
     </div>
   </div>
-  <div class="icp-login"><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">蜀ICP备2026078072号-1</a></div>
+  <div class="login-footer">
+    <div class="login-footer-logo">启元软件开发部</div>
+    <div class="icp-login"><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">蜀ICP备2026078072号-1</a></div>
+  </div>
   <style>
     .pref-float{position:fixed;top:18px;right:20px;z-index:10;display:flex;align-items:center}
     .pref-float button{min-width:38px;height:34px;padding:0 10px;font-size:13px;cursor:pointer;border-radius:8px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;backdrop-filter:blur(6px);transition:.15s}
